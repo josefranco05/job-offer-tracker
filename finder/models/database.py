@@ -1,0 +1,323 @@
+"""SQLAlchemy 2.x tables (CLAUDE.md §6) plus async engine/session helpers.
+
+Columns beyond the ``offers`` fields in §6 are derived from the rest of the plan:
+- ``domains``: robots cache with TTL (§3.1), block status and the consecutive-failed-runs counter
+  (§3 retries), JS-required flag (§7.3), yield stats used for prioritization (§7.8).
+- ``frontier_urls``: SKIP LOCKED queue (§5), depth caps (§3), sitemap ``lastmod`` (§7.2),
+  conditional GET + content hash (§7.3), page type (§7.4).
+- ``companies``: ATS + Colombia eligibility memory (§7.6) and yield stats (§7.8).
+- ``offers``: §6 flattened, plus the dedupe fingerprint (§7.7) and freshness counters (§7.8).
+- ``crawl_runs``: one row per ``poll-ats`` / ``crawl`` invocation; feeds freshness and stats.
+- ``llm_calls``: purpose, tokens, cache hits/misses, cost estimate (§7.9).
+"""
+
+from __future__ import annotations
+
+from collections.abc import AsyncIterator, Iterable
+from contextlib import asynccontextmanager
+from datetime import datetime
+from decimal import Decimal
+from typing import Any, get_args
+
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    MetaData,
+    Numeric,
+    String,
+    Text,
+    func,
+    text,
+)
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
+from sqlalchemy.ext.asyncio import (
+    AsyncEngine,
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+from finder.models.offer import (
+    EligibilityMethod,
+    ExtractionMethod,
+    OfferStatus,
+    RemoteType,
+    SalaryPeriod,
+    SourceType,
+    Verdict,
+)
+
+# Stable constraint names so Alembic autogenerate/diffs are deterministic.
+NAMING_CONVENTION = {
+    "ix": "ix_%(table_name)s_%(column_0_N_name)s",
+    "uq": "uq_%(table_name)s_%(column_0_N_name)s",
+    "ck": "ck_%(table_name)s_%(constraint_name)s",
+    "fk": "fk_%(table_name)s_%(column_0_name)s_%(referred_table_name)s",
+    "pk": "pk_%(table_name)s",
+}
+
+# Enumerated values that only exist in the DB layer (the rest come from finder.models.offer).
+DOMAIN_STATUSES = ("active", "blocked")
+COLOMBIA_ELIGIBILITY = ("confirmed_yes", "confirmed_no", "unknown")
+FRONTIER_STATUSES = ("pending", "in_progress", "done", "skipped", "failed")
+PAGE_TYPES = ("posting", "listing", "other")
+RUN_KINDS = ("poll_ats", "crawl")
+RUN_STATUSES = ("running", "completed", "failed", "aborted")
+LLM_PURPOSES = ("extract", "classify", "eligibility")
+LLM_MODES = ("strict", "json")
+
+
+def _values(literal: Any) -> tuple[str, ...]:
+    return tuple(get_args(literal))
+
+
+def one_of(
+    column: str, values: Iterable[str], name: str, *, nullable: bool = False
+) -> CheckConstraint:
+    """CHECK constraint restricting ``column`` to ``values``.
+
+    DECISION: enumerations are TEXT + CHECK instead of native Postgres ENUM types, because adding a
+    value later (e.g. a new ATS or region) is then a plain constraint swap in a migration instead of
+    ALTER TYPE gymnastics.
+    """
+    quoted = ", ".join(f"'{v}'" for v in values)
+    expr = f"{column} IN ({quoted})"
+    if nullable:
+        expr = f"{column} IS NULL OR {expr}"
+    return CheckConstraint(expr, name=name)
+
+
+def _now() -> Any:
+    return mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class Base(DeclarativeBase):
+    metadata = MetaData(naming_convention=NAMING_CONVENTION)
+
+
+class Domain(Base):
+    __tablename__ = "domains"
+    __table_args__ = (one_of("status", DOMAIN_STATUSES, "status"),)
+
+    domain: Mapped[str] = mapped_column(String(255), primary_key=True)  # lowercased host
+    status: Mapped[str] = mapped_column(String(16), server_default="active")
+    block_reason: Mapped[str | None] = mapped_column(Text)
+    blocked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    consecutive_failed_runs: Mapped[int] = mapped_column(Integer, server_default="0")
+
+    robots_txt: Mapped[str | None] = mapped_column(Text)
+    robots_status_code: Mapped[int | None] = mapped_column(Integer)
+    robots_fetched_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    robots_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    crawl_delay_seconds: Mapped[float | None] = mapped_column(Float)
+
+    js_required: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+
+    offers_found: Mapped[int] = mapped_column(Integer, server_default="0")
+    eligible_count: Mapped[int] = mapped_column(Integer, server_default="0")
+    last_eligible_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    runs_without_eligible: Mapped[int] = mapped_column(Integer, server_default="0")
+    last_crawled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    created_at: Mapped[datetime] = _now()
+    updated_at: Mapped[datetime] = _now()
+
+
+class Company(Base):
+    __tablename__ = "companies"
+    __table_args__ = (
+        one_of("colombia_eligibility", COLOMBIA_ELIGIBILITY, "colombia_eligibility"),
+        Index(None, "ats", "ats_slug", unique=True, postgresql_where=text("ats_slug IS NOT NULL")),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(Text)
+    name_normalized: Mapped[str] = mapped_column(Text, index=True)
+    domain: Mapped[str | None] = mapped_column(String(255), unique=True)
+    ats: Mapped[str | None] = mapped_column(String(32))
+    ats_slug: Mapped[str | None] = mapped_column(String(255))
+
+    colombia_eligibility: Mapped[str] = mapped_column(String(16), server_default="unknown")
+    colombia_eligibility_evidence: Mapped[str | None] = mapped_column(Text)
+    colombia_eligibility_updated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True)
+    )
+
+    offers_found: Mapped[int] = mapped_column(Integer, server_default="0")
+    eligible_count: Mapped[int] = mapped_column(Integer, server_default="0")
+    last_eligible_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    created_at: Mapped[datetime] = _now()
+    updated_at: Mapped[datetime] = _now()
+
+
+class CrawlRun(Base):
+    __tablename__ = "crawl_runs"
+    __table_args__ = (
+        one_of("kind", RUN_KINDS, "kind"),
+        one_of("status", RUN_STATUSES, "status"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    kind: Mapped[str] = mapped_column(String(16))
+    status: Mapped[str] = mapped_column(String(16), server_default="running")
+    params: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
+    started_at: Mapped[datetime] = _now()
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    pages_fetched: Mapped[int] = mapped_column(Integer, server_default="0")
+    pages_skipped: Mapped[int] = mapped_column(Integer, server_default="0")
+    offers_found: Mapped[int] = mapped_column(Integer, server_default="0")
+    offers_new: Mapped[int] = mapped_column(Integer, server_default="0")
+    offers_eligible: Mapped[int] = mapped_column(Integer, server_default="0")
+    offers_closed: Mapped[int] = mapped_column(Integer, server_default="0")
+    llm_calls_count: Mapped[int] = mapped_column(Integer, server_default="0")
+    error: Mapped[str | None] = mapped_column(Text)
+
+
+class FrontierUrl(Base):
+    __tablename__ = "frontier_urls"
+    __table_args__ = (
+        one_of("status", FRONTIER_STATUSES, "status"),
+        one_of("page_type", PAGE_TYPES, "page_type", nullable=True),
+        # Serves: WHERE status='pending' AND next_fetch_at <= now() ORDER BY priority DESC
+        #         FOR UPDATE SKIP LOCKED
+        Index("ix_frontier_urls_dequeue", "status", "next_fetch_at", text("priority DESC")),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    url: Mapped[str] = mapped_column(Text, unique=True)
+    domain: Mapped[str] = mapped_column(ForeignKey("domains.domain"), index=True)
+    depth: Mapped[int] = mapped_column(Integer, server_default="0")
+    priority: Mapped[float] = mapped_column(Float, server_default="0")
+    status: Mapped[str] = mapped_column(String(16), server_default="pending")
+    page_type: Mapped[str | None] = mapped_column(String(16))
+    discovered_from: Mapped[str | None] = mapped_column(Text)
+    sitemap_lastmod: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    etag: Mapped[str | None] = mapped_column(Text)
+    last_modified: Mapped[str | None] = mapped_column(Text)  # raw Last-Modified header value
+    content_hash: Mapped[str | None] = mapped_column(String(64))
+    http_status: Mapped[int | None] = mapped_column(Integer)
+    attempts: Mapped[int] = mapped_column(Integer, server_default="0")
+    skip_reason: Mapped[str | None] = mapped_column(Text)
+    next_fetch_at: Mapped[datetime] = _now()
+    last_fetched_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_run_id: Mapped[int | None] = mapped_column(ForeignKey("crawl_runs.id"))
+
+    created_at: Mapped[datetime] = _now()
+    updated_at: Mapped[datetime] = _now()
+
+
+class OfferRow(Base):
+    __tablename__ = "offers"
+    __table_args__ = (
+        one_of("source_type", _values(SourceType), "source_type"),
+        one_of("remote_type", _values(RemoteType), "remote_type"),
+        one_of("status", _values(OfferStatus), "status"),
+        one_of("extraction_method", _values(ExtractionMethod), "extraction_method"),
+        one_of("salary_period", _values(SalaryPeriod), "salary_period", nullable=True),
+        one_of("eligibility_verdict", _values(Verdict), "eligibility_verdict"),
+        one_of("eligibility_method", _values(EligibilityMethod), "eligibility_method"),
+        CheckConstraint(
+            "eligibility_confidence >= 0 AND eligibility_confidence <= 1",
+            name="eligibility_confidence_range",
+        ),
+        # Default `finder show` query: open + eligible, newest first.
+        Index(None, "status", "eligibility_verdict", "last_seen"),
+    )
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    source_url: Mapped[str] = mapped_column(Text)
+    canonical_url: Mapped[str] = mapped_column(Text, unique=True)
+    apply_url: Mapped[str | None] = mapped_column(Text)
+    source_type: Mapped[str] = mapped_column(String(16))
+    ats: Mapped[str | None] = mapped_column(String(32))
+    company: Mapped[str] = mapped_column(Text)
+    company_domain: Mapped[str | None] = mapped_column(String(255))
+    company_id: Mapped[int | None] = mapped_column(ForeignKey("companies.id"), index=True)
+    title: Mapped[str] = mapped_column(Text)
+    title_normalized: Mapped[str] = mapped_column(Text)
+    seniority: Mapped[str | None] = mapped_column(String(32))
+    description_text: Mapped[str] = mapped_column(Text)
+    description_html: Mapped[str | None] = mapped_column(Text)
+    location_raw: Mapped[str | None] = mapped_column(Text)
+    remote_type: Mapped[str] = mapped_column(String(16))
+    employment_type: Mapped[str | None] = mapped_column(String(32))
+
+    salary_min: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    salary_max: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    salary_currency: Mapped[str | None] = mapped_column(String(3))
+    salary_period: Mapped[str | None] = mapped_column(String(8))
+
+    date_posted: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    first_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    last_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    status: Mapped[str] = mapped_column(String(8), server_default="open")
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    missing_runs: Mapped[int] = mapped_column(Integer, server_default="0")  # §7.8: 2 → closed
+    last_seen_run_id: Mapped[int | None] = mapped_column(ForeignKey("crawl_runs.id"))
+    extraction_method: Mapped[str] = mapped_column(String(16))
+
+    eligibility_verdict: Mapped[str] = mapped_column(String(16))
+    eligibility_confidence: Mapped[float] = mapped_column(Float)
+    eligibility_regions: Mapped[list[str]] = mapped_column(
+        ARRAY(Text), server_default=text("'{}'::text[]")
+    )
+    eligibility_evidence: Mapped[str | None] = mapped_column(Text)
+    eligibility_method: Mapped[str] = mapped_column(String(16))
+
+    dedupe_fingerprint: Mapped[str] = mapped_column(String(64), index=True)  # §7.7 secondary key
+    content_hash: Mapped[str | None] = mapped_column(String(64))
+
+    created_at: Mapped[datetime] = _now()
+    updated_at: Mapped[datetime] = _now()
+
+
+class LlmCall(Base):
+    __tablename__ = "llm_calls"
+    __table_args__ = (
+        one_of("purpose", LLM_PURPOSES, "purpose"),
+        one_of("mode", LLM_MODES, "mode"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    crawl_run_id: Mapped[int | None] = mapped_column(ForeignKey("crawl_runs.id"), index=True)
+    purpose: Mapped[str] = mapped_column(String(16))
+    model: Mapped[str] = mapped_column(String(64))
+    mode: Mapped[str] = mapped_column(String(8))
+    subject_url: Mapped[str | None] = mapped_column(Text)
+    offer_id: Mapped[str | None] = mapped_column(String(64))
+    prompt_tokens: Mapped[int] = mapped_column(Integer, server_default="0")
+    completion_tokens: Mapped[int] = mapped_column(Integer, server_default="0")
+    cache_hit_tokens: Mapped[int | None] = mapped_column(Integer)
+    cache_miss_tokens: Mapped[int | None] = mapped_column(Integer)
+    cost_estimate_usd: Mapped[Decimal] = mapped_column(Numeric(12, 6), server_default="0")
+    attempts: Mapped[int] = mapped_column(Integer, server_default="1")
+    success: Mapped[bool] = mapped_column(Boolean)
+    error: Mapped[str | None] = mapped_column(Text)
+    latency_ms: Mapped[int | None] = mapped_column(Integer)
+    created_at: Mapped[datetime] = _now()
+
+
+def create_engine(database_url: str, *, connect_timeout: int = 10) -> AsyncEngine:
+    # An explicit connect timeout: without it, psycopg's async connect to a closed port on
+    # Windows can hang for a very long time.
+    return create_async_engine(
+        database_url, pool_pre_ping=True, connect_args={"connect_timeout": connect_timeout}
+    )
+
+
+@asynccontextmanager
+async def session_scope(engine: AsyncEngine) -> AsyncIterator[AsyncSession]:
+    """Transactional session: commits on success, rolls back on error."""
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+    async with factory() as session, session.begin():
+        yield session

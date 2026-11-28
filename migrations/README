@@ -1,0 +1,5 @@
+Alembic migrations (async, psycopg). Database URL comes from FINDER_DATABASE_URL.
+
+  uv run alembic upgrade head                          # apply
+  uv run alembic revision --autogenerate -m "message"  # new revision from model changes
+  uv run alembic upgrade head --sql                    # print SQL without a database
