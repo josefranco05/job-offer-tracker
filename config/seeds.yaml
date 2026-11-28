@@ -1,0 +1,10 @@
+# Companies, domains and ATS board slugs to watch. Loaded from milestone 2.
+# Example:
+# ats:
+#   greenhouse: [acme]
+#   lever: [globex]
+#   ashby: [initech]
+# domains:
+#   - example.com
+ats: {}
+domains: []

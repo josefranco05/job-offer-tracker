@@ -1,0 +1,5 @@
+# One domain per line; subdomains are blocked too. Lines starting with # are comments.
+linkedin.com
+indeed.com
+glassdoor.com
+ziprecruiter.com

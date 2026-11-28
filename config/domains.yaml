@@ -1,0 +1,8 @@
+# Per-domain overrides of the crawl defaults (CLAUDE.md §3). Loaded from milestone 4.
+# Example:
+# example.com:
+#   rate_limit_per_second: 0.5
+#   max_depth: 2
+#   max_pages: 50
+#   js_required: false
+{}
