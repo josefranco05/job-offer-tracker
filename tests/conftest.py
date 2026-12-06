@@ -1,14 +1,14 @@
 from __future__ import annotations
 
 import os
+import socket
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
 from typing import Any
 
 import pytest
 from alembic.config import Config
-from sqlalchemy import text
-from sqlalchemy.exc import OperationalError
+from sqlalchemy import make_url, text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from finder import aio
@@ -17,7 +17,7 @@ from finder.models.database import create_engine
 
 ROOT = Path(__file__).resolve().parent.parent
 TEST_DATABASE_URL = os.environ.get(
-    "FINDER_TEST_DATABASE_URL", "postgresql+psycopg://finder:finder@localhost:5432/finder_test"
+    "FINDER_TEST_DATABASE_URL", "postgresql+psycopg://finder:finder@localhost:5433/finder_test"
 )
 
 
@@ -46,15 +46,27 @@ def pytest_asyncio_loop_factories(config: pytest.Config, item: pytest.Item) -> d
     return {"loop": aio.loop_factory}
 
 
+def _port_open(host: str, port: int) -> bool:
+    try:
+        with socket.create_connection((host, port), timeout=1):
+            return True
+    except OSError:
+        return False
+
+
 @pytest.fixture
 async def db_engine() -> AsyncIterator[AsyncEngine]:
-    """Engine on the test database; skips the test only if Postgres is not reachable."""
-    engine = create_engine(TEST_DATABASE_URL, connect_timeout=2)
-    try:
-        async with engine.connect() as conn:
-            await conn.execute(text("SELECT 1"))
-    except OperationalError as exc:  # connection refused / unknown db; other errors must fail
-        await engine.dispose()
-        pytest.skip(f"PostgreSQL not reachable at test URL: {exc.orig}")
+    """Engine on the test database.
+
+    Skips only when nothing listens on the test DB port. If something answers, any error (wrong
+    password, missing database, wrong server) fails the test instead of hiding a misconfiguration.
+    """
+    url = make_url(TEST_DATABASE_URL)
+    host, port = url.host or "localhost", url.port or 5432
+    if not _port_open(host, port):
+        pytest.skip(f"PostgreSQL not listening on {host}:{port} (run `docker compose up -d`)")
+    engine = create_engine(TEST_DATABASE_URL, connect_timeout=5)
+    async with engine.connect() as conn:
+        await conn.execute(text("SELECT 1"))
     yield engine
     await engine.dispose()
