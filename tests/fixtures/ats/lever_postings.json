@@ -1,0 +1,48 @@
+[
+  {
+    "additional": "<div>We hire through an Employer of Record, so you can work from anywhere in the Americas.</div>",
+    "additionalPlain": "We hire through an Employer of Record, so you can work from anywhere in the Americas.",
+    "categories": {
+      "commitment": "Full-time",
+      "department": "Engineering",
+      "location": "Remote - Americas",
+      "team": "Platform",
+      "allLocations": ["Remote - Americas", "Bogotá, Colombia"]
+    },
+    "createdAt": 1795000000000,
+    "descriptionPlain": "Globex is hiring a platform engineer.",
+    "description": "<div>Globex is hiring a <b>platform engineer</b>.</div>",
+    "id": "5a0e2c1e-0000-4000-8000-000000000001",
+    "lists": [
+      {"text": "Requirements", "content": "<li>5+ years of Python</li><li>Kubernetes in production</li>"},
+      {"text": "Nice to have", "content": "<li>Terraform</li>"}
+    ],
+    "text": "Sr. Platform Engineer",
+    "country": "CO",
+    "workplaceType": "remote",
+    "opening": "",
+    "openingPlain": "",
+    "descriptionBody": "",
+    "descriptionBodyPlain": "",
+    "salaryRange": {"currency": "USD", "interval": "per-year-salary", "min": 90000, "max": 120000},
+    "salaryDescription": "",
+    "salaryDescriptionPlain": "",
+    "hostedUrl": "https://jobs.lever.co/globex/5a0e2c1e-0000-4000-8000-000000000001",
+    "applyUrl": "https://jobs.lever.co/globex/5a0e2c1e-0000-4000-8000-000000000001/apply"
+  },
+  {
+    "additional": "",
+    "additionalPlain": "",
+    "categories": {"commitment": "Contractor", "department": "Sales", "location": "Austin, TX", "team": "Sales"},
+    "createdAt": 1795100000000,
+    "descriptionPlain": "Sell Globex.",
+    "description": "<p>Sell Globex.</p>",
+    "id": "5a0e2c1e-0000-4000-8000-000000000002",
+    "lists": [],
+    "text": "Account Executive",
+    "country": "US",
+    "workplaceType": "on-site",
+    "hostedUrl": "https://jobs.lever.co/globex/5a0e2c1e-0000-4000-8000-000000000002?lever-source=LinkedIn",
+    "applyUrl": "https://jobs.lever.co/globex/5a0e2c1e-0000-4000-8000-000000000002/apply"
+  }
+]

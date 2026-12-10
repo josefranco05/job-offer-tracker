@@ -1,0 +1,63 @@
+{
+  "apiVersion": "1",
+  "jobs": [
+    {
+      "id": "1f2e3d4c-0000-4000-8000-0000000000a1",
+      "title": "Senior Data Engineer",
+      "department": "Data",
+      "team": "Data Platform",
+      "employmentType": "FullTime",
+      "location": "Colombia",
+      "secondaryLocations": [
+        {"location": "Mexico", "address": {"postalAddress": {"addressCountry": "Mexico"}}}
+      ],
+      "publishedAt": "2026-11-25T15:30:00.000+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Remote",
+      "address": {"postalAddress": {"addressRegion": "", "addressCountry": "Colombia", "addressLocality": ""}},
+      "jobUrl": "https://jobs.ashbyhq.com/initech/1f2e3d4c-0000-4000-8000-0000000000a1",
+      "applyUrl": "https://jobs.ashbyhq.com/initech/1f2e3d4c-0000-4000-8000-0000000000a1/application",
+      "descriptionHtml": "<p>Join Initech's data team.</p><ul><li>Airflow</li><li>dbt</li></ul>",
+      "descriptionPlain": "Join Initech's data team.\n\n- Airflow\n- dbt",
+      "compensation": {
+        "compensationTierSummary": "$70K – $95K • Offers Equity",
+        "scrapeableCompensationSalarySummary": "$70K - $95K",
+        "compensationTiers": [],
+        "summaryComponents": [
+          {"compensationType": "EquityPercentage", "interval": "NONE", "currencyCode": null, "minValue": 0.01, "maxValue": 0.05},
+          {"compensationType": "Salary", "interval": "1 YEAR", "currencyCode": "USD", "minValue": 70000, "maxValue": 95000}
+        ]
+      }
+    },
+    {
+      "id": "1f2e3d4c-0000-4000-8000-0000000000a2",
+      "title": "Internal Transfer Only",
+      "employmentType": "FullTime",
+      "location": "Remote",
+      "secondaryLocations": [],
+      "publishedAt": "2026-11-26T10:00:00.000+00:00",
+      "isListed": false,
+      "isRemote": true,
+      "jobUrl": "https://jobs.ashbyhq.com/initech/1f2e3d4c-0000-4000-8000-0000000000a2",
+      "applyUrl": "https://jobs.ashbyhq.com/initech/1f2e3d4c-0000-4000-8000-0000000000a2/application",
+      "descriptionHtml": "<p>Hidden</p>",
+      "descriptionPlain": "Hidden"
+    },
+    {
+      "id": "1f2e3d4c-0000-4000-8000-0000000000a3",
+      "title": "Office Manager",
+      "employmentType": "PartTime",
+      "location": "Austin, TX",
+      "secondaryLocations": [],
+      "publishedAt": "2026-11-27T10:00:00.000+00:00",
+      "isListed": true,
+      "isRemote": false,
+      "workplaceType": "OnSite",
+      "jobUrl": "https://jobs.ashbyhq.com/initech/1f2e3d4c-0000-4000-8000-0000000000a3",
+      "applyUrl": "https://jobs.ashbyhq.com/initech/1f2e3d4c-0000-4000-8000-0000000000a3/application",
+      "descriptionHtml": "<p>Keep the Austin office running.</p>",
+      "descriptionPlain": "Keep the Austin office running."
+    }
+  ]
+}

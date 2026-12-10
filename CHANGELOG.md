@@ -1,5 +1,44 @@
 # Changelog
 
+## Milestone 2 — ATS adapters (2026-12-10)
+
+- Adapters for the public Greenhouse, Lever and Ashby board APIs (`finder/sources/`), behind a
+  shared `SourceAdapter` protocol. Pure record→`Offer` mapping, with fixture-tested parsing.
+  Malformed records are skipped and logged; a 404 board raises `BoardNotFoundError`. Unlisted
+  Ashby jobs are skipped.
+- `finder/sources/registry.py`: adapter lookup plus ATS URL fingerprinting
+  (`jobs.lever.co/<slug>`, `boards.greenhouse.io/embed/job_board?for=<slug>`, ...). HTML/widget
+  fingerprinting is milestone 4.
+- `finder/normalize.py`: titles (seniority split, location suffixes removed), HTML→text,
+  canonical URLs (tracking params dropped; `gh_jid` kept), remote type, employment type,
+  structured and text salary ranges (a bare `$` is not assumed to be USD), dates, company/domain.
+- `finder/dedupe.py`: stable id from the canonical URL, a secondary fingerprint, and merge
+  precedence ats > jsonld > microdata > llm (newer wins on ties). Until eligibility yields
+  regions, `location_raw` stands in for them in the fingerprint, so same-title postings in
+  different locations stay separate.
+- `finder/store.py`: dedupe-aware upsert (canonical URL, then fingerprint), company rows per
+  board, and the `show` query.
+- Polite fetching was needed now because §3's fixed rules apply to API hosts too:
+  `finder/crawl/{blocklist,robots,ratelimit,fetcher}.py`. Blocklist and robots.txt are checked
+  on every redirect hop. Rate limit is per host with `Crawl-delay` and `domains.yaml`
+  `rate_limit_per_second` overrides. Backoff with jitter on 429/503 and network errors, honoring
+  `Retry-After` (up to 60 s; a longer one gives up for this run). The robots cache is in memory
+  for now; milestone 4 persists it and adds cross-run `blocked` status.
+- `finder/pipeline.py`: `poll_ats` fetches boards concurrently (global cap), writes each board in
+  its own transaction, and records a `crawl_runs` row (`failed` only when every board failed).
+- CLI: `poll-ats` (all seeds or `--ats/--slug`; exit 1 if any board failed), `seed add`
+  (domain, `ats:slug` or a board URL; refuses blocklisted domains, keeps the header comments in
+  `seeds.yaml`), `show` (`--all`, `--since 12h|7d|2w` on posting date else first-seen,
+  `--format json`, `--limit`). Seeds may give a company name and domain per board.
+- Eligibility is not classified yet: every offer is stored as `unknown` (method `ats`,
+  confidence 0), so the default `show` view stays empty until milestone 3. Use `show --all`.
+- Not yet: closing offers missing from feeds and yield stats (milestone 6).
+- Dependencies: `httpx`, `selectolax` (lexbor backend); dev: `respx`.
+- Tests: 172 in all (normalization tables, dedupe, seeds, fetcher with fake clock, adapters on
+  fixtures, store/pipeline/CLI against Postgres). Checked once by hand against live boards
+  (greenhouse:gitlab, lever:palantir, ashby:ramp: 705 offers, no record skipped). Ruff and mypy
+  clean.
+
 ## Milestone 1 — Skeleton (2026-11-27)
 
 - uv project on Python 3.15 (`finder/` package at repo root), ruff + mypy (strict on `finder/`),

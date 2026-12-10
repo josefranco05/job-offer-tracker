@@ -1,9 +1,14 @@
-# Companies, domains and ATS board slugs to watch. Loaded from milestone 2.
-# Example:
+# Companies, domains and ATS board slugs to watch. Edit by hand or with `finder seed add`.
+# A board is a bare slug, or a mapping with an optional company name and domain (Lever and
+# Ashby feeds don't include either, so these improve the stored records):
 # ats:
-#   greenhouse: [acme]
-#   lever: [globex]
-#   ashby: [initech]
+#   greenhouse:
+#     - acme
+#     - slug: globex
+#       company: Globex Corp
+#       domain: globex.com
+#   lever: [initech]
+#   ashby: [hooli]
 # domains:
 #   - example.com
 ats: {}

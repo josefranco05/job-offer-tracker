@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import os
 import socket
 from collections.abc import AsyncIterator, Iterator
@@ -7,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from alembic import command
 from alembic.config import Config
 from sqlalchemy import make_url, text
 from sqlalchemy.ext.asyncio import AsyncEngine
@@ -70,3 +72,37 @@ async def db_engine() -> AsyncIterator[AsyncEngine]:
         await conn.execute(text("SELECT 1"))
     yield engine
     await engine.dispose()
+
+
+async def _wipe_schema(engine: AsyncEngine) -> None:
+    async with engine.begin() as conn:
+        await conn.execute(text("DROP SCHEMA public CASCADE"))
+        await conn.execute(text("CREATE SCHEMA public"))
+
+
+@pytest.fixture
+async def migrated_engine(db_engine: AsyncEngine, alembic_config: Config) -> AsyncEngine:
+    """The test database, wiped and migrated to head."""
+    await _wipe_schema(db_engine)
+    await asyncio.to_thread(command.upgrade, alembic_config, "head")
+    return db_engine
+
+
+@pytest.fixture
+def migrated_database_url(alembic_config: Config) -> str:
+    """Sync variant of ``migrated_engine`` for sync tests (e.g. CLI runs with their own loop)."""
+    url = make_url(TEST_DATABASE_URL)
+    host, port = url.host or "localhost", url.port or 5432
+    if not _port_open(host, port):
+        pytest.skip(f"PostgreSQL not listening on {host}:{port} (run `docker compose up -d`)")
+
+    async def wipe() -> None:
+        engine = create_engine(TEST_DATABASE_URL, connect_timeout=5)
+        try:
+            await _wipe_schema(engine)
+        finally:
+            await engine.dispose()
+
+    aio.run(wipe())
+    command.upgrade(alembic_config, "head")
+    return TEST_DATABASE_URL

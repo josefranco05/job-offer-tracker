@@ -1,0 +1,49 @@
+{
+  "jobs": [
+    {
+      "absolute_url": "https://job-boards.greenhouse.io/acmelabs/jobs/4001?gh_src=a1b2c3",
+      "data_compliance": [{"type": "gdpr", "requires_consent": false, "retention_period": null}],
+      "internal_job_id": 9001,
+      "location": {"name": "Remote - Latin America"},
+      "metadata": [
+        {"id": 11, "name": "Employment Type", "value": "Full-time", "value_type": "single_select"},
+        {"id": 12, "name": "Hiring Manager Notes", "value": null, "value_type": "short_text"}
+      ],
+      "id": 4001,
+      "updated_at": "2026-11-20T10:00:00-05:00",
+      "requisition_id": "ENG-101",
+      "title": "Senior Backend Engineer (Python) - LATAM",
+      "company_name": "Acme Labs",
+      "first_published": "2026-11-18T09:00:00-05:00",
+      "language": "en",
+      "content": "&lt;p&gt;&lt;strong&gt;Acme Labs&lt;/strong&gt; builds payments infrastructure.&lt;/p&gt;\n&lt;h2&gt;What you&amp;#39;ll do&lt;/h2&gt;\n&lt;ul&gt;\n&lt;li&gt;Design and build Python services&lt;/li&gt;\n&lt;li&gt;Own our Postgres data model&lt;/li&gt;\n&lt;/ul&gt;\n&lt;p&gt;Compensation: USD 6,000 - 8,000 per month, paid as a contractor.&lt;/p&gt;",
+      "departments": [{"id": 1, "name": "Engineering", "child_ids": [], "parent_id": null}],
+      "offices": [{"id": 21, "name": "LATAM", "location": "Remote", "child_ids": [], "parent_id": null}]
+    },
+    {
+      "absolute_url": "https://www.acmelabs.com/careers/open-roles?gh_jid=4002&utm_source=linkedin",
+      "internal_job_id": 9002,
+      "location": {"name": "New York, NY"},
+      "metadata": null,
+      "id": 4002,
+      "updated_at": "2026-11-21T12:00:00-05:00",
+      "requisition_id": "DATA-7",
+      "title": "Staff Data Engineer",
+      "company_name": "Acme Labs",
+      "first_published": "2026-11-19T08:30:00-05:00",
+      "language": "en",
+      "content": "&lt;p&gt;On-site in our NYC office, 5 days a week. Must be authorized to work in the US.&lt;/p&gt;",
+      "departments": [],
+      "offices": [{"id": 22, "name": "New York", "location": "New York, NY", "child_ids": [], "parent_id": null}]
+    },
+    {
+      "absolute_url": "https://job-boards.greenhouse.io/acmelabs/jobs/4003",
+      "internal_job_id": 9003,
+      "location": {"name": "Remote"},
+      "id": 4003,
+      "updated_at": "2026-11-22T12:00:00-05:00",
+      "content": "&lt;p&gt;Record without a title: must be skipped, not crash the board.&lt;/p&gt;"
+    }
+  ],
+  "meta": {"total": 3}
+}

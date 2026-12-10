@@ -8,10 +8,12 @@ authors = [
 requires-python = ">=3.15"
 dependencies = [
     "alembic>=1.20.1",
+    "httpx>=0.29.0",
     "psycopg[binary]>=3.3.9",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.3",
     "pyyaml>=6.0.4",
+    "selectolax>=1.0.2",
     "sqlalchemy[asyncio]>=2.1,<2.2",
     "typer>=0.29.3",
 ]
@@ -36,7 +38,7 @@ select = ["E", "W", "F", "I", "B", "UP", "SIM", "RUF", "ASYNC", "PL", "N"]
 ignore = ["PLR0913"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["PLR2004"]
+"tests/**" = ["PLR2004", "RUF001"]  # RUF001: real-world inputs use en/em dashes on purpose
 "migrations/versions/**" = ["E501"]
 
 [tool.mypy]
@@ -60,6 +62,7 @@ dev = [
     "mypy>=2.4.1",
     "pytest>=9.2.0",
     "pytest-asyncio>=1.5.0",
+    "respx>=0.23.1",
     "ruff>=0.17.6",
     "types-pyyaml>=6.0.12.20261122",
 ]
