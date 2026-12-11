@@ -68,7 +68,7 @@ def row_to_offer(row: OfferRow) -> Offer:
             min=float(row.salary_min) if row.salary_min is not None else None,
             max=float(row.salary_max) if row.salary_max is not None else None,
             currency=row.salary_currency,
-            period=row.salary_period,
+            period=row.salary_period,  # pyright: ignore[reportArgumentType]
         )
     data: dict[str, Any] = {name: getattr(row, name) for name in _OFFER_COLUMNS}
     data |= {
@@ -77,11 +77,11 @@ def row_to_offer(row: OfferRow) -> Offer:
         "first_seen": row.first_seen,
         "salary": salary,
         "eligibility": Eligibility(
-            verdict=row.eligibility_verdict,
+            verdict=row.eligibility_verdict,  # pyright: ignore[reportArgumentType]
             confidence=row.eligibility_confidence,
             regions=list(row.eligibility_regions or []),
             evidence=row.eligibility_evidence,
-            method=row.eligibility_method,
+            method=row.eligibility_method,  # pyright: ignore[reportArgumentType]
         ),
     }
     return Offer.model_validate(data)

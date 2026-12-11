@@ -55,23 +55,30 @@ def merge(a: Offer, b: Offer) -> Offer:
     """Merge two records of the same job.
 
     The record from the better extraction method is primary; on a tie ``b`` (the newer record) is,
-    so a re-poll refreshes edited postings. Empty fields are filled from the other. A known
-    eligibility verdict beats ``unknown``. ``id``/``canonical_url`` come from ``a`` (the
-    already-stored record when merging into the DB); the seen window spans both.
+    so a re-poll refreshes edited postings. When the two are different sources of the job, empty
+    fields are filled from the other. A known eligibility verdict beats ``unknown``.
+    ``id``/``canonical_url`` come from ``a`` (the already-stored record when merging into the DB);
+    the seen window spans both.
+
+    DECISION: the same URL from the same kind of source is a re-poll, i.e. a full refresh: the
+    newer record is taken as is, so a field the posting dropped (e.g. its salary) is dropped
+    here too instead of surviving from the old record.
     """
     if METHOD_RANK[b.extraction_method] <= METHOD_RANK[a.extraction_method]:
         primary, secondary = b, a
     else:
         primary, secondary = a, b
+    refresh = a.canonical_url == b.canonical_url and a.extraction_method == b.extraction_method
     update: dict[str, Any] = {}
-    for name in Offer.model_fields:
-        if name in _IDENTITY_FIELDS:
-            continue
-        if _is_empty(getattr(primary, name)) and not _is_empty(getattr(secondary, name)):
-            update[name] = getattr(secondary, name)
-    if len(secondary.description_text) > 2 * len(primary.description_text):
-        update["description_text"] = secondary.description_text
-        update["description_html"] = secondary.description_html or primary.description_html
+    if not refresh:
+        for name in Offer.model_fields:
+            if name in _IDENTITY_FIELDS:
+                continue
+            if _is_empty(getattr(primary, name)) and not _is_empty(getattr(secondary, name)):
+                update[name] = getattr(secondary, name)
+        if len(secondary.description_text) > 2 * len(primary.description_text):
+            update["description_text"] = secondary.description_text
+            update["description_html"] = secondary.description_html or primary.description_html
     if primary.eligibility.verdict == "unknown" and secondary.eligibility.verdict != "unknown":
         update["eligibility"] = secondary.eligibility
     update |= {

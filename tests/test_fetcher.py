@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 from pathlib import Path
@@ -130,6 +131,52 @@ async def test_robots_unreachable_disallows(client: httpx.AsyncClient) -> None:
 
 
 # --- retries --------------------------------------------------------------------------------
+
+
+async def test_concurrent_requests_share_one_robots_fetch(client: httpx.AsyncClient) -> None:
+    with respx.mock(assert_all_called=False) as router:
+        robots = router.get("https://api.example/robots.txt").respond(200, text=ROBOTS_ALLOW)
+        router.get(url__regex=r"https://api\.example/jobs/\d").respond(200)
+        fetcher = make_fetcher(client)
+        await asyncio.gather(*(fetcher.get(f"https://api.example/jobs/{i}") for i in range(5)))
+        assert robots.call_count == 1
+
+
+async def test_robots_redirect_into_blocklist_is_not_followed(client: httpx.AsyncClient) -> None:
+    with respx.mock(assert_all_called=False) as router:
+        router.get("https://api.example/robots.txt").respond(
+            301, headers={"Location": "https://www.linkedin.com/robots.txt"}
+        )
+        blocked = router.get("https://www.linkedin.com/robots.txt").respond(200, text=ROBOTS_ALLOW)
+        jobs = router.get("https://api.example/jobs").respond(200)
+        with pytest.raises(SkippedError) as exc:
+            await make_fetcher(client, blocklist=["linkedin.com"]).get("https://api.example/jobs")
+        assert exc.value.reason == "robots_disallow"
+        assert not blocked.called
+        assert not jobs.called
+
+
+async def test_robots_redirects_are_followed_then_given_up(client: httpx.AsyncClient) -> None:
+    with respx.mock(assert_all_called=False) as router:
+        router.get("https://api.example/robots.txt").respond(
+            301, headers={"Location": "https://cdn.example/robots.txt"}
+        )
+        router.get("https://cdn.example/robots.txt").respond(
+            200, text="User-agent: *\nDisallow: /private\n"
+        )
+        router.get("https://api.example/jobs").respond(200)
+        fetcher = make_fetcher(client)
+        assert (await fetcher.get("https://api.example/jobs")).status_code == 200
+        with pytest.raises(SkippedError):
+            await fetcher.get("https://api.example/private/x")
+
+    with respx.mock(assert_all_called=False) as router:  # endless loop → treated as unavailable
+        router.get("https://loop.example/robots.txt").respond(
+            302, headers={"Location": "https://loop.example/robots.txt"}
+        )
+        router.get("https://loop.example/jobs").respond(200)
+        resp = await make_fetcher(client).get("https://loop.example/jobs")
+        assert resp.status_code == 200
 
 
 async def test_backoff_on_429_honors_retry_after(client: httpx.AsyncClient) -> None:

@@ -61,16 +61,18 @@ def unescape_html(raw_html: str | None) -> str | None:
 
 # --- Titles and seniority -----------------------------------------------------------------
 
-# Ordered: the first match wins, so "Senior Staff" → staff is avoided by checking staff first.
+# Precedence order: when a title has several level words, the first level listed here wins
+# ("Senior Staff Engineer" → staff). Every matched word is removed from the title, except "lead".
+# Semi-senior comes before senior so "Semi Senior" is consumed before the senior pattern sees it.
 _SENIORITY_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("intern", re.compile(r"\b(intern(ship)?|pasant[ei]a?|practicante)\b", re.I)),
     ("principal", re.compile(r"\bprincipal\b", re.I)),
     ("staff", re.compile(r"\bstaff\b", re.I)),
     ("lead", re.compile(r"\b(lead|l[ií]der)\b", re.I)),
-    (
-        "senior",
-        re.compile(r"\b(senior|sr\.?|snr\.?|semi[\s-]?senior|ssr\.?)(?=\s|$|[,/)(-])", re.I),
-    ),
+    # DECISION: in LATAM titles "Semi Senior" / "SSR" is the level between junior and senior,
+    # so it maps to mid. Calling it senior would pass mid-level roles off as senior ones.
+    ("mid", re.compile(r"\b(semi[\s-]?(senior|sr\.?)|ssr\.?)(?=\s|$|[,/)(-])", re.I)),
+    ("senior", re.compile(r"\b(senior|sr\.?|snr\.?)(?=\s|$|[,/)(-])", re.I)),
     (
         "junior",
         re.compile(r"\b(junior|jr\.?|new grad(uate)?|entry[\s-]level)(?=\s|$|[,/)(-])", re.I),
@@ -88,21 +90,43 @@ _LOCATION_WORDS = re.compile(
     r"latam|latin america|latinoam[eé]rica|americas|emea|apac|europe|eu|uk|us|usa|"
     r"united states|united kingdom|canada|mexico|m[eé]xico|brazil|brasil|argentina|chile|"
     r"colombia|peru|per[uú]|uruguay|costa rica|spain|españa|germany|portugal|india|"
-    r"north america|south america|bogot[aá]|medell[ií]n|new york|nyc|san francisco|london|"
+    r"north america|south america|bogot[aá]|bogota|medell[ií]n|medellin|new york|nyc|ny|"
+    r"san francisco|sf|bay area|london|"
     r"est|cst|pst|utc[+-]?\d*|gmt[+-]?\d*|time ?zones?|timezone)\b",
     re.I,
 )
-_PAREN = re.compile(r"\s*[(\[]([^)\]]*)[)\]]")
 _DASHES = re.escape("-" + chr(0x2013) + chr(0x2014))  # hyphen, en dash, em dash
+# What may sit between location words in a location qualifier: "Remote (US & Canada)",
+# "Remote - US only", "Remoto desde Colombia", "UTC-5 to UTC-3".
+_LOCATION_FILLER = re.compile(
+    r"\b(and|or|y|o|only|based|first|friendly|from|in|to|within|desde|en|solo|solamente|"
+    r"east coast|west coast|hours?)\b|[+-]?\d+|[\s,;/&+|.:@()\[\]" + _DASHES + "]",
+    re.I,
+)
+_PAREN = re.compile(r"\s*[(\[]([^)\]]*)[)\]]")
 _TRAILING_SEP = re.compile(rf"(?:\s*,\s*|\s+[{_DASHES}|/@:]\s+)(?P<tail>[^,{_DASHES}|/@:]+)$")
 _TITLE_KEEP = re.compile(r"[^\w\s+#./&-]", re.UNICODE)
 
 
+def is_location_phrase(text: str) -> bool:
+    """True when ``text`` is made only of location/remote words, connectors and separators.
+
+    ``"Remote, US & Canada"`` → True; ``"Global Payments"`` / ``"US Expansion"`` → False.
+    """
+    if not _LOCATION_WORDS.search(text):
+        return False
+    rest = _LOCATION_FILLER.sub(" ", _LOCATION_WORDS.sub(" ", text))
+    return not rest.strip()
+
+
 def _strip_location_parts(title: str) -> str:
-    title = _PAREN.sub(lambda m: "" if _LOCATION_WORDS.search(m.group(1)) else m.group(0), title)
+    # DECISION: a segment is removed only when it is entirely a location. A segment that merely
+    # contains a location word ("Global Payments", "US Expansion") names the team or product, and
+    # dropping it would make distinct postings share a dedupe fingerprint and merge into one.
+    title = _PAREN.sub(lambda m: "" if is_location_phrase(m.group(1)) else m.group(0), title)
     while True:
         m = _TRAILING_SEP.search(title)
-        if not m or not _LOCATION_WORDS.search(m.group("tail")):
+        if not m or not is_location_phrase(m.group("tail")):
             break
         title = title[: m.start()]
     return title.strip()
@@ -116,12 +140,12 @@ def normalize_title(title: str) -> tuple[str, str | None]:
     base = _strip_location_parts(clean_whitespace(title))
     seniority: str | None = None
     for level, pattern in _SENIORITY_PATTERNS:
-        if pattern.search(base):
-            seniority = level
-            # "Tech Lead" / "Líder técnico" name the role itself, so "lead" stays in the title.
-            if level != "lead":
-                base = pattern.sub(" ", base)
-            break
+        if not pattern.search(base):
+            continue
+        seniority = seniority or level  # first (highest-precedence) level found wins
+        # "Tech Lead" / "Líder técnico" name the role itself, so "lead" stays in the title.
+        if level != "lead":
+            base = pattern.sub(" ", base)
     suffix = _LEVEL_SUFFIX.search(base)
     if suffix:
         seniority = seniority or _LEVEL_MAP[suffix.group(1).upper()]
@@ -359,7 +383,11 @@ _SYMBOL_CURRENCY: dict[str, str | None] = {
 }
 _CODES = r"(?<![A-Za-z])(?:USD|EUR|GBP|CAD|COP|MXN|BRL|ARS|CLP|PEN|AUD)(?![A-Za-z])"
 _CUR = rf"(?:{_CODES}|US\$|R\$|[$€£])"
-_NUM = r"\d{1,3}(?:[,.]\d{3})+|\d+(?:\.\d+)?"
+# US grouping with optional cents ("120,000.00"), European grouping with optional cents
+# ("8.000.000,00"), or a plain number ("4", "4.5").
+_US_GROUPED = r"\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?"
+_EU_GROUPED = r"\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?"
+_NUM = rf"{_US_GROUPED}|{_EU_GROUPED}|\d+(?:\.\d+)?"
 _SALARY_TEXT = re.compile(
     rf"(?P<pre>{_CUR})?\s*(?P<lo>{_NUM})\s*(?P<lok>[kK])?"
     rf"\s*(?:-|\u2013|\u2014|\bto\b|\ba\b|\bhasta\b)\s*"
@@ -370,16 +398,51 @@ _SALARY_TEXT = re.compile(
 
 
 def _amount(number: str) -> float:
-    if re.fullmatch(r"\d{1,3}(?:[,.]\d{3})+", number):
-        return float(re.sub(r"[,.]", "", number))
+    if re.fullmatch(_US_GROUPED, number):
+        return float(number.replace(",", ""))
+    if re.fullmatch(_EU_GROUPED, number):
+        return float(number.replace(".", "").replace(",", "."))
     return float(number)
+
+
+# DECISION: ranges whose low end is under these floors are almost always stipends, budgets or
+# perks, not pay, so they're dropped (no salary beats a wrong one). Floors only, no ceilings:
+# COP/CLP/ARS amounts are large, and a floor never rejects them.
+_MIN_PLAUSIBLE: dict[SalaryPeriod | None, float] = {
+    "hour": 5,
+    "month": 300,
+    "year": 5_000,
+    None: 1_000,
+}
+_PAY_WORDS = re.compile(
+    r"salary|salario|sueldo|compensation|compensaci[oó]n|remuneraci[oó]n|\bpay\b|\bbase\b|"
+    r"\bOTE\b|wage|\brate\b|tarifa",
+    re.I,
+)
+# Not "bonus"/"equity": "$120k-$150k + bonus" is a salary.
+_NOT_PAY_WORDS = re.compile(
+    r"stipend|budget|allowance|reimburs|per diem|auxilio|presupuesto|signing|relocation|"
+    r"referral|funding|raised|revenue|valuation",
+    re.I,
+)
+
+
+# End of a sentence: punctuation followed by whitespace (so "120,000.00" isn't one), or a newline.
+_SENTENCE_BREAK = re.compile(r"[.;!?](?=\s)|\n")
+
+
+def _is_plausible_pay(lo: float, period: SalaryPeriod | None, context: str) -> bool:
+    if lo < _MIN_PLAUSIBLE[period]:
+        return False
+    return bool(_PAY_WORDS.search(context)) or not _NOT_PAY_WORDS.search(context)
 
 
 def parse_salary_text(text: str | None) -> Salary | None:
     """Conservative salary range parse: needs a currency marker and an explicit range.
 
     DECISION: a bare ``$`` is not mapped to USD (Latin American pesos also use it); the range is
-    kept with ``currency=None`` instead of guessing.
+    kept with ``currency=None`` instead of guessing. Implausible ranges (see ``_MIN_PLAUSIBLE``,
+    ``_NOT_PAY_WORDS``) are skipped and the search continues with the next range in the text.
     """
     if not text:
         return None
@@ -398,9 +461,14 @@ def parse_salary_text(text: str | None) -> Salary | None:
             continue
         code = (post or pre or "").upper()
         currency = code if re.fullmatch(r"[A-Z]{3}", code) else _SYMBOL_CURRENCY.get(code)
-        window = text[max(0, m.start() - 30) : m.end() + 25]
-        after = text[m.end() : m.end() + 25]
+        # Context: up to 30 chars before and 25 after, clipped to the range's own sentence so a
+        # neighbouring sentence's "salary"/"stipend"/"per year" can't vouch for this range.
+        before = _SENTENCE_BREAK.split(text[max(0, m.start() - 30) : m.start()])[-1]
+        after = _SENTENCE_BREAK.split(text[m.end() : m.end() + 25])[0]
+        window = before + m.group(0) + after
         period = normalize_period(after) or normalize_period(window)
+        if not _is_plausible_pay(lo, period, window):
+            continue
         return Salary(min=lo, max=hi, currency=currency, period=period)
     return None
 

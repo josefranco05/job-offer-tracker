@@ -1,6 +1,6 @@
 [project]
 name = "finder"
-version = "0.1.0"
+version = "0.12.7"
 description = "Finder service of a personal job-search system: discovers, extracts and stores remote job offers eligible for Colombia-based candidates."
 authors = [
     { name = "josefranco05", email = "josefranco0502@outlook.com" }

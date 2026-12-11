@@ -1,5 +1,24 @@
 # Changelog
 
+## Milestone 2 fixes (2026-12-11)
+
+- Titles: a trailing or parenthesized segment is stripped only when it is *entirely* a location
+  ("Remote, US & Canada"), not when it merely contains a location word ("Global Payments",
+  "US Expansion"). Before, those postings shared a dedupe fingerprint and merged into one.
+- Seniority: "Semi Senior" / "SSR" → `mid` (the LATAM level below senior). All level words are
+  removed from the title and the highest-precedence one kept ("Senior Staff Engineer" →
+  `engineer`, `staff`).
+- Salary text: amounts with cents parse (`$120,000.00`, `8.000.000,00`). Implausible ranges are
+  skipped: per-period minimum amounts, and perk words (stipend, budget, signing, …) in the
+  range's own sentence unless a pay word is there too.
+- robots.txt: concurrent lookups for one site share a single fetch; redirects are followed by
+  hand with the blocklist checked on every hop (a redirect into the blocklist = disallow all).
+- Merge: a re-poll of the same URL from the same kind of source fully replaces the stored record,
+  so fields removed from a posting (e.g. salary) are removed in the DB too.
+- Migration `0002`: the `show` index now matches the query's sort order
+  (`date_posted DESC NULLS LAST, first_seen DESC, id`).
+- Tests: 200 (28 new). Ruff and mypy clean on Python 3.15.2.
+
 ## Milestone 2 — ATS adapters (2026-12-10)
 
 - Adapters for the public Greenhouse, Lever and Ashby board APIs (`finder/sources/`), behind a

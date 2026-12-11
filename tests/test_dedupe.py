@@ -5,6 +5,7 @@ from typing import Any
 
 from finder.dedupe import dedupe_batch, fingerprint, merge, offer_id
 from finder.models.offer import Eligibility, Offer, Salary
+from finder.normalize import normalize_title
 
 T0 = datetime(2026, 12, 1, 12, tzinfo=UTC)
 UNKNOWN = Eligibility(verdict="unknown", confidence=0.0, regions=[], method="ats")
@@ -115,3 +116,45 @@ def test_dedupe_batch_collapses_url_and_fingerprint_duplicates() -> None:
     assert {o.location_raw for o in out} == {"Remote - LATAM", "Remote - US"}
     latam = next(o for o in out if o.location_raw == "Remote - LATAM")
     assert latam.employment_type == "full-time"
+
+
+def test_dedupe_batch_keeps_postings_whose_title_only_contains_a_location_word() -> None:
+    titles = [
+        "Software Engineer - Global Payments",
+        "Software Engineer - Search",
+        "Software Engineer",
+    ]
+    batch = [
+        make(
+            canonical_url=f"https://boards.greenhouse.io/acme/jobs/{i}",
+            title=title,
+            title_normalized=normalize_title(title)[0],
+            location_raw="Remote",
+        )
+        for i, title in enumerate(titles)
+    ]
+    assert sorted(o.title for o in dedupe_batch(batch)) == sorted(titles)
+
+
+def test_merge_repoll_of_same_posting_is_a_full_refresh() -> None:
+    stored = make(
+        salary=Salary(min=100000, max=120000, currency="USD", period="year"),
+        employment_type="full-time",
+        description_text="A much longer original description of the role. " * 5,
+    )
+    repolled = make(salary=None, employment_type=None, description_text="Short now.")
+    merged = merge(stored, repolled)
+    assert merged.salary is None  # removed from the posting → removed here too
+    assert merged.employment_type is None
+    assert merged.description_text == "Short now."
+
+
+def test_merge_still_fills_gaps_across_different_sources() -> None:
+    salary = Salary(min=100000, max=120000, currency="USD", period="year")
+    from_jsonld = make(
+        canonical_url="https://acme.com/jobs/1", extraction_method="jsonld", salary=salary
+    )
+    from_ats = make(salary=None)  # different URL and method: not a re-poll
+    merged = merge(from_jsonld, from_ats)
+    assert merged.extraction_method == "ats"  # ats is primary...
+    assert merged.salary == salary  # ...and its missing salary is filled from json-ld

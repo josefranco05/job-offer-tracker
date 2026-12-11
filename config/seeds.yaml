@@ -11,5 +11,11 @@
 #   ashby: [hooli]
 # domains:
 #   - example.com
-ats: {}
+ats:
+  greenhouse:
+  - gitlab
+  lever:
+  - microsoft
+  ashby:
+  - ramp
 domains: []

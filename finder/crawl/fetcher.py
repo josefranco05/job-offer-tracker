@@ -22,7 +22,7 @@ import httpx
 
 from finder.crawl.blocklist import Blocklist
 from finder.crawl.ratelimit import RateLimiter, Sleep
-from finder.crawl.robots import RobotsCache
+from finder.crawl.robots import RobotsCache, RobotsFetchRefusedError
 
 log = logging.getLogger(__name__)
 
@@ -88,10 +88,22 @@ class Fetcher:
         self.requests_made = 0
 
     async def _get_robots(self, url: str) -> httpx.Response:
-        host = urlsplit(url).hostname or ""
-        await self._limiter.acquire(host)
-        self.requests_made += 1
-        return await self._client.get(url, headers={"User-Agent": self._ua}, follow_redirects=True)
+        """GET a robots.txt. Redirects (RFC 9309 allows five) are followed by hand so every hop
+        is checked against the blocklist and rate-limited like any other request. Returns the
+        last response, which is still a redirect when the hop limit runs out."""
+        current = url
+        for _ in range(MAX_REDIRECTS + 1):
+            host = urlsplit(current).hostname or ""
+            if self._blocklist.is_blocked(host):
+                log.info("skip", extra={"reason": "blocklist", "url": current})
+                raise RobotsFetchRefusedError(f"redirect to blocklisted host {host}")
+            await self._limiter.acquire(host)
+            self.requests_made += 1
+            resp = await self._client.get(current, headers={"User-Agent": self._ua})
+            if resp.status_code not in REDIRECT_STATUSES or "location" not in resp.headers:
+                return resp
+            current = urljoin(current, resp.headers["location"])
+        return resp
 
     async def get(self, url: str, *, headers: dict[str, str] | None = None) -> httpx.Response:
         """GET ``url`` politely. Returns the final non-redirect response (any status except the

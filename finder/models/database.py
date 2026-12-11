@@ -230,8 +230,16 @@ class OfferRow(Base):
             "eligibility_confidence >= 0 AND eligibility_confidence <= 1",
             name="eligibility_confidence_range",
         ),
-        # Default `finder show` query: open + eligible, newest first.
-        Index(None, "status", "eligibility_verdict", "last_seen"),
+        # Default `finder show` query: open + eligible, in its exact sort order
+        # (store.query_offers: date_posted DESC NULLS LAST, first_seen DESC, id).
+        Index(
+            "ix_offers_show",
+            "status",
+            "eligibility_verdict",
+            text("date_posted DESC NULLS LAST"),
+            text("first_seen DESC"),
+            "id",
+        ),
     )
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)

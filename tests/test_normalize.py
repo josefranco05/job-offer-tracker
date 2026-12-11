@@ -37,7 +37,10 @@ from finder.normalize import (
         ("Jr. QA Analyst (Remote)", "qa analyst", "junior"),
         ("Tech Lead, Python", "tech lead python", "lead"),
         ("Ingeniero de Datos Senior | Remoto", "ingeniero de datos", "senior"),
-        ("Desarrollador Backend Semi Senior - Bogotá", "desarrollador backend", "senior"),
+        # LATAM "Semi Senior" / "SSR" is the level below senior.
+        ("Desarrollador Backend Semi Senior - Bogotá", "desarrollador backend", "mid"),
+        ("Desarrollador Python SSR", "desarrollador python", "mid"),
+        ("Semi-Sr. Data Engineer", "data engineer", "mid"),
         ("Senior C++ / C# Developer", "c++ c# developer", "senior"),
         ("Senior Node.js Engineer @ Medellín", "node.js engineer", "senior"),
         ("Engineer - Front-end", "engineer front-end", None),
@@ -45,6 +48,20 @@ from finder.normalize import (
         ("Software Engineer, New Grad", "software engineer", "junior"),
         ("Entry-Level Data Analyst", "data analyst", "junior"),
         ("Platform Engineer", "platform engineer", None),
+        # Several level words: all are removed, the highest-precedence one is kept.
+        ("Senior Staff Engineer", "engineer", "staff"),
+        ("Senior Principal Data Engineer", "data engineer", "principal"),
+        ("Senior Tech Lead", "tech lead", "lead"),
+        # A segment is stripped only when it is entirely a location...
+        ("Backend Engineer (Remote, US & Canada)", "backend engineer", None),
+        ("Backend Engineer - Remote US only", "backend engineer", None),
+        ("Backend Engineer - Remote (EST hours)", "backend engineer", None),
+        ("Software Engineer - New York, NY", "software engineer", None),
+        # ...not when it merely contains a location word: that names the team or product.
+        ("Software Engineer - Global Payments", "software engineer global payments", None),
+        ("Backend Engineer, US Expansion", "backend engineer us expansion", None),
+        ("Engineer - EU Platform", "engineer eu platform", None),
+        ("Software Engineer (Global Payments)", "software engineer global payments", None),
     ],
 )
 def test_normalize_title(title: str, expected: str, seniority: str | None) -> None:
@@ -102,6 +119,30 @@ def test_canonicalize_url(url: str, expected: str) -> None:
             Salary(min=60000, max=75000, currency="EUR", period="year"),
         ),
         ("US$40 - 55 per hour", Salary(min=40, max=55, currency="USD", period="hour")),
+        (  # cents
+            "$120,000.00 - $150,000.00 per year",
+            Salary(min=120000, max=150000, currency=None, period="year"),
+        ),
+        (
+            "COP 8.000.000,00 - 9.500.000,50 al mes",
+            Salary(min=8_000_000, max=9_500_000.5, currency="COP", period="month"),
+        ),
+        (
+            "$120k - $150k + bonus and equity",
+            Salary(min=120000, max=150000, currency=None, period=None),
+        ),
+        (  # the stipend is skipped, the real range later in the text is found
+            "Perks: a USD 1,000 - 2,000 learning stipend. Pay: USD 90,000 - 110,000 per year.",
+            Salary(min=90000, max=110000, currency="USD", period="year"),
+        ),
+        (  # a pay word next to the range wins over a perk word nearby
+            "Base salary USD 100,000 - 120,000, plus a home office stipend",
+            Salary(min=100000, max=120000, currency="USD", period=None),
+        ),
+        ("We offer a $500-$1,000 yearly learning stipend", None),  # below the yearly floor
+        ("USD 5,000 - 10,000 signing bonus", None),  # perk word, no pay word
+        ("USD 50 - 100 per month for internet", None),  # below the monthly floor
+        ("$40 - $60", None),  # no period and below the unlabeled floor
         ("5 - 7 years of experience", None),  # no currency marker: not a salary
         ("Team of 10 - 12 engineers", None),
         (None, None),
