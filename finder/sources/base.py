@@ -27,9 +27,9 @@ from finder.normalize import (
 
 log = logging.getLogger(__name__)
 
-# DECISION: ATS adapters don't decide eligibility; that's the eligibility stage (§7.6, milestone
-# 3), which reads the structured location/remote fields kept on the offer. Until it runs, every
-# offer is `unknown` with zero confidence, so nothing reaches the default `show` view unvetted.
+# DECISION: ATS adapters don't decide eligibility; that's the eligibility stage (§7.6), which
+# reads the structured location/remote fields kept on the offer. Until it runs, every offer is
+# `unknown` with zero confidence, so nothing reaches the default `show` view unvetted.
 UNCLASSIFIED = Eligibility(
     verdict="unknown", confidence=0.0, regions=[], evidence=None, method="ats"
 )

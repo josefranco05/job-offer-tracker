@@ -86,10 +86,11 @@ def poll_ats(
     if not boards:
         _fail("No ATS boards in seeds.yaml. Add one with `finder seed add greenhouse:<slug>`.")
 
-    from finder.pipeline import open_fetcher  # noqa: PLC0415  # keep CLI startup light
+    from finder.llm.openai_compat import provider_from_settings  # noqa: PLC0415
+    from finder.pipeline import BoardResult, open_fetcher  # noqa: PLC0415  # keep startup light
     from finder.pipeline import poll_ats as run_poll  # noqa: PLC0415
 
-    async def go() -> list[tuple[str, str, int, int, int, str | None]]:
+    async def go() -> list[BoardResult]:
         engine = create_engine(settings.database_url)
         try:
             async with open_fetcher(settings) as fetcher:
@@ -99,19 +100,31 @@ def poll_ats(
                     boards,
                     max_concurrency=settings.max_concurrency,
                     params={"slug": slug, "ats": ats.value if ats else None},
+                    llm_factory=lambda record: provider_from_settings(settings, record),
                 )
         finally:
             await engine.dispose()
-        return [(b.ats, b.slug, b.found, b.new, b.updated, b.error) for b in report.boards]
+        return report.boards
 
     rows = _run_db(go())
     typer.echo(
         _table(
-            ["board", "found", "new", "updated", "error"],
-            [[f"{a}:{s}", str(f), str(n), str(u), e or ""] for a, s, f, n, u, e in rows],
+            ["board", "found", "new", "updated", "eligible", "unknown", "error"],
+            [
+                [
+                    f"{b.ats}:{b.slug}",
+                    str(b.found),
+                    str(b.new),
+                    str(b.updated),
+                    str(b.eligible),
+                    str(b.unknown),
+                    b.error or "",
+                ]
+                for b in rows
+            ],
         )
     )
-    if any(r[5] for r in rows):
+    if any(b.error for b in rows):
         raise typer.Exit(code=EXIT_FAILURE)
 
 
@@ -198,11 +211,7 @@ def show(
         typer.echo(json.dumps([o.model_dump(mode="json") for o in offers], indent=2))
         return
     if not offers:
-        hint = (
-            " (eligibility classification arrives in milestone 3; try --all)"
-            if eligible_only
-            else ""
-        )
+        hint = " (--all includes unknown and ineligible ones)" if eligible_only else ""
         typer.echo(f"No offers.{hint}")
         return
     typer.echo(

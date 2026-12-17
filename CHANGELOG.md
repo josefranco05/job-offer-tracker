@@ -1,5 +1,37 @@
 # Changelog
 
+## Milestone 3 — Eligibility (2026-12-17)
+
+- `finder/eligibility/`: every polled offer now gets a verdict, confidence, regions and verbatim
+  evidence. Order: ATS/JSON-LD location → company memory → rules (English and Spanish) → LLM, only
+  when still unknown or contradictory. The default `finder show` view is no longer empty.
+  - `geo.py`: countries, regions, common cities and US states → ISO codes / region tokens. Handles
+    "LATAM (Brazil only)", "anywhere except …", "anywhere in the US", "Denver, CO" vs "Bogotá, CO".
+  - `rules.py`: a place in the description counts only next to a hiring phrase, so headquarters,
+    customers, time zones, pay-range notices and "work from anywhere 4 weeks a year" don't.
+  - `classifier.py`: precedence, company memory, the LLM prompt, and acceptance of LLM answers: the
+    quoted evidence must really be in the posting and confidence at least 0.6, else `unknown`.
+- Company memory: `confirmed_yes` needs one posting open to Colombia/LATAM by name; `confirmed_no`
+  needs an explicit company-wide statement ("we are unable to hire outside the US"), never just a
+  US-only posting. LLM verdicts don't feed it.
+- On-site/hybrid roles in Colombia are stored as `unknown` (visible with `show --all`).
+- `finder/llm/`: provider interface, OpenAI-compatible implementation (strict tool calls or JSON
+  mode, one retry with the validation error, per-run budget, cost estimate) and the Pydantic →
+  strict-schema converter. A rejected key, missing balance or unknown model turns the LLM off for the
+  rest of the run. DeepSeek's default thinking mode is disabled. Without `FINDER_LLM_API_KEY` and
+  `FINDER_LLM_MODEL` the LLM step is skipped.
+- LLM calls are logged in `llm_calls`. A stored LLM verdict is reused while the posting is unchanged
+  (`offers.content_hash`), so re-polling doesn't pay again.
+- Merge: re-polling an edited posting also replaces its eligibility; before, an old known verdict
+  survived a newer `unknown`.
+- `poll-ats` prints eligible and unknown counts per board; `crawl_runs` records `offers_eligible`
+  and `llm_calls_count`.
+- New optional settings `FINDER_LLM_PRICE_CACHE_HIT|CACHE_MISS|OUTPUT` (USD per million tokens) for
+  the cost estimate. Dependency: `openai`. No migration needed.
+- Tests: 362 in all. The rules were also checked by hand, without an LLM, on live boards
+  (gitlab, palantir, ramp, supabase, posthog, canonical, jobgether, grafanalabs, mozilla). The LLM
+  client has only been tested against a fake, not the real DeepSeek API. Ruff and mypy clean.
+
 ## Milestone 2 fixes (2026-12-11)
 
 - Titles: a trailing or parenthesized segment is stripped only when it is *entirely* a location

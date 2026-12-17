@@ -18,15 +18,14 @@ doubt, choose the option that yields fewer, more eligible offers.
 |---|---|---|
 | 1. Skeleton | uv project, Postgres in Docker, config, DB schema, Alembic, CLI stub | ✅ done |
 | 2. ATS adapters | Greenhouse / Lever / Ashby, seeds, `poll-ats`, normalize, dedupe, store | ✅ done |
-| 3. Eligibility | structured → company memory → rules → LLM | ⏳ next |
-| 4. Crawler core | frontier, discovery, HTML ATS fingerprinting | planned |
+| 3. Eligibility | structured → company memory → rules → LLM | ✅ done |
+| 4. Crawler core | frontier, discovery, HTML ATS fingerprinting | ⏳ next |
 | 5. Extraction cascade | JSON-LD, microdata, LLM fallback, page classification | planned |
 | 6. Freshness & stats | closing offers, yield stats, `stats`, `explain` | planned |
 | 7. Playwright | JS-rendered pages | planned |
 
-What works end to end right now: **`poll-ats` → normalized offers in Postgres → `show --all`**.
-Every offer is stored with eligibility `unknown` until milestone 3, so the default `show`
-(eligible only) is empty: use `--all`.
+What works end to end right now: **`poll-ats` → normalized, classified offers in Postgres →
+`show`** (eligible only; `--all` adds unknown and ineligible ones).
 
 ---
 
@@ -70,6 +69,8 @@ flowchart LR
     end
 
     NORM["normalize.py<br/>titles, salary, URLs,<br/>remote type, dates"]
+    ELIG["eligibility/<br/>geo, rules, classifier"]
+    LLM["llm/<br/>provider, strict schema,<br/>budget"]
     DED["dedupe.py<br/>id, fingerprint, merge"]
     STORE["store.py<br/>upserts + show query"]
     DB[("PostgreSQL 16<br/>finder/models/database.py")]
@@ -86,7 +87,8 @@ flowchart LR
     FET -->|httpx| ATS
     BLK --> BL
     RL --> DOMS
-    PA --> DED --> STORE --> DB
+    PA --> ELIG --> DED --> STORE --> DB
+    ELIG -.->|only if undecided| LLM
     SHOW --> STORE
     CLI --> ENV
 ```
@@ -99,16 +101,16 @@ Solid boxes exist; dashed ones arrive in later milestones.
 flowchart LR
     S[seeds] --> D[discovery]:::todo --> F[frontier]:::todo --> FE[fetch]
     FE --> C[classify]:::todo --> X[extract]
-    X --> N[normalize] --> E[eligibility]:::todo --> DD[dedupe] --> ST[store]
+    X --> N[normalize] --> E[eligibility] --> DD[dedupe] --> ST[store]
     S -->|ATS boards| X
     classDef todo stroke-dasharray: 5 5,color:#888
 ```
 
 - **Today**: ATS seeds skip straight to *extract* (the adapter is the extractor), then
-  normalize → dedupe → store.
+  normalize → eligibility → dedupe → store.
 - **Extraction cascade** (M5): ATS adapter → JSON-LD `JobPosting` → microdata/OpenGraph →
   LLM, stopping at the first one that yields title + company + description.
-- **Eligibility** (M3) runs *before* anything costly downstream and decides
+- **Eligibility** runs *before* anything costly downstream and decides
   `eligible / ineligible / unknown` with evidence.
 
 ### 2.3 Module map
@@ -121,6 +123,10 @@ flowchart LR
 | `finder/sources/` | One adapter per ATS; `base.py` holds the protocol and `build_offer()`. |
 | `finder/crawl/` | Every outbound request: blocklist → robots.txt → rate limit → GET + retries. |
 | `finder/normalize.py` | Pure functions: titles/seniority, companies/domains, canonical URLs, remote type, employment type, salary, dates. |
+| `finder/eligibility/geo.py` | Place names → ISO/region codes; does an area include Colombia? |
+| `finder/eligibility/rules.py` | Signals from the location field, title and description (pure). |
+| `finder/eligibility/classifier.py` | Precedence, company memory, LLM prompt, `classify_offers()`. |
+| `finder/llm/` | `LLMProvider` protocol, OpenAI-compatible client, Pydantic → strict schema. |
 | `finder/dedupe.py` | `offer_id`, `fingerprint`, `merge`, `dedupe_batch`. |
 | `finder/store.py` | `ensure_company`, `upsert_offers`, `query_offers`, row ↔ model mapping. |
 | `finder/seeds.py` | Load/validate/write `config/seeds.yaml`. |
@@ -230,8 +236,8 @@ erDiagram
     }
 ```
 
-Tables that are **written today**: `offers`, `companies`, `crawl_runs`. The schema for
-`domains`, `frontier_urls` and `llm_calls` exists already and gets used from milestones 3–6.
+Tables that are **written today**: `offers`, `companies`, `crawl_runs`, `llm_calls`. The schema
+for `domains` and `frontier_urls` exists already and gets used from milestones 4–6.
 
 Notes:
 
@@ -245,9 +251,9 @@ Notes:
 |---|---|
 | `canonical_url` | URL with tracking params (`utm_*`, `gh_src`, `lever-source`, …) and fragment removed, host lowercased, query sorted. Identifying params like `gh_jid` are kept. |
 | `id` | First 16 hex chars of `sha256(canonical_url)`. Stable across runs. |
-| `fingerprint` | `sha256(company_domain or normalized company, title_normalized, remote_type, regions)`. Until eligibility produces regions, the normalized `location_raw` stands in. |
+| `fingerprint` | `sha256(company_domain or normalized company, title_normalized, remote_type, regions)`. When eligibility yields no regions, the normalized `location_raw` stands in. |
 | Match order | 1) same `canonical_url`, 2) same `fingerprint` (prefers an `open` row). |
-| Merge | Primary record = better extraction method (`ats > jsonld > microdata > llm`, newer wins ties). Different sources fill each other's empty fields; a **re-poll** (same URL + same method) fully replaces the old record. A known eligibility verdict beats `unknown`. |
+| Merge | Primary record = better extraction method (`ats > jsonld > microdata > llm`, newer wins ties). Different sources fill each other's empty fields; a **re-poll** (same URL + same method) fully replaces the old record. Across sources, a known eligibility verdict beats `unknown`; a re-poll takes the new verdict. |
 
 ---
 
@@ -281,10 +287,11 @@ sequenceDiagram
         F-->>A: response
         loop each job record
             A->>N: RawPosting → build_offer()
-            N-->>A: Offer (eligibility = unknown)
+            N-->>A: Offer (not classified yet)
         end
         Note over A: malformed records are logged and skipped
         A-->>P: list of Offers
+        P->>P: classify_offers() (company memory, rules, LLM if undecided)
         P->>D: dedupe_batch(offers)
         D-->>P: unique offers
         P->>P: acquire write_lock (serialize DB writes)
@@ -294,7 +301,7 @@ sequenceDiagram
     end
     P->>DB: UPDATE crawl_runs (completed / failed, counters, errors)
     P-->>CLI: PollReport
-    CLI-->>U: table: board, found, new, updated, error
+    CLI-->>U: table: board, found, new, updated, eligible, unknown, error
 ```
 
 - One bad board never affects another: each board is fetched and stored independently, and its
@@ -346,7 +353,31 @@ robots.txt follows RFC 9309: 4xx (or more than 5 redirects) means *allow all*; 5
 unreachable host means *disallow all* for 10 minutes; a robots.txt that redirects into the
 blocklist means *disallow all*.
 
-### 4.3 Key rules in plain words
+### 4.3 Eligibility decision
+
+```mermaid
+flowchart TD
+    L{"Location field<br/>says who can apply?"} -->|yes, nothing contradicts it| V1["verdict<br/>(method ats / structured)"]
+    L -->|no, or contradicted| M{"Company memory"}
+    M -->|confirmed_no| NO["ineligible"]
+    M -->|yes / unknown| R{"Rules on title<br/>and description"}
+    R -->|one-sided| V2["verdict (method rules)"]
+    R -->|nothing, but company<br/>confirmed_yes and remote| Y["eligible, confidence 0.6"]
+    R -->|nothing or contradictory| C{"Same posting already<br/>judged by the LLM?"}
+    C -->|yes| V3["stored verdict"]
+    C -->|no| Q["LLM; its quote must be<br/>in the posting"]
+    Q -->|off, over budget,<br/>failed or unsure| U["unknown"]
+    Q -->|ok| V4["verdict (method llm)"]
+```
+
+- A US-only location is reopened only by an explicit Colombia/LATAM mention in the text.
+- On-site/hybrid roles: outside Colombia → `ineligible`; in Colombia → `unknown`.
+- To fix a wrong verdict, add the sentence to the tables in `tests/test_eligibility_rules.py`, then
+  adjust `rules.py` or `geo.py`. If you change the LLM prompt, bump `PROMPT_VERSION`.
+- To override what was learned about a company, edit `companies.colombia_eligibility` in SQL; new
+  explicit evidence in a later poll replaces it.
+
+### 4.4 Key rules in plain words
 
 - **Crawling rules are fixed**: always respect robots.txt and the blocklist; no anti-bot evasion,
   no proxies, no login walls. They apply to the ATS APIs too.
@@ -400,7 +431,7 @@ database/user/password `finder`. The `finder_test` database is wiped by the test
 | `finder poll-ats` | Poll every board in `seeds.yaml`. |
 | `finder poll-ats --ats lever --slug acme` | Poll one board (seeded or not). |
 | `finder seed add <target>` | Add `ats:slug`, an ATS board URL, or a domain. Refuses blocklisted domains. |
-| `finder show` | Open, **eligible** offers (empty until milestone 3). |
+| `finder show` | Open, **eligible** offers. |
 | `finder show --all --since 7d --format json --limit 20` | All open offers, posted (or first seen) in the last 7 days, as JSON. |
 | `finder crawl` / `stats` / `explain` | Stubs; exit code 3 ("not implemented yet"). |
 
@@ -408,7 +439,7 @@ database/user/password `finder`. The `finder_test` database is wiped by the test
 
 | Where | What |
 |---|---|
-| `.env` / `FINDER_*` env vars | `DATABASE_URL`, `LLM_*` (unused until M3), `CONTACT_EMAIL` (added to the User-Agent), `USER_AGENT`, `LOG_LEVEL`, crawl defaults (`RATE_LIMIT_PER_SECOND`, `MAX_CONCURRENCY`, …). See `.env.example` and `finder/config.py`. |
+| `.env` / `FINDER_*` env vars | `DATABASE_URL`, `LLM_*` (the LLM step is off until `LLM_API_KEY` and `LLM_MODEL` are set), `CONTACT_EMAIL` (added to the User-Agent), `USER_AGENT`, `LOG_LEVEL`, crawl defaults (`RATE_LIMIT_PER_SECOND`, `MAX_CONCURRENCY`, …). See `.env.example` and `finder/config.py`. |
 | `config/seeds.yaml` | ATS boards (bare slug or `{slug, company, domain}`) and company domains. Lever/Ashby feeds have no company name, so set `company` for nicer records. |
 | `config/domains.yaml` | Per-host overrides; `rate_limit_per_second` is applied today, the rest from M4. |
 | `config/blocklist.txt` | One domain per line; subdomains are blocked too. |
@@ -442,4 +473,4 @@ uv run mypy                   # strict on finder/
   / `aio.loop_factory` (CLI, Alembic and tests already do).
 - **Pylance vs mypy**: for errors only Pylance reports, use
   `# pyright: ignore[<rule>]`; a bare `# type: ignore` fails strict mypy as "unused".
-- **Default `show` is empty** until eligibility exists (M3); use `--all`.
+- **Offers polled before milestone 3** stay `unknown` until the next `poll-ats`.

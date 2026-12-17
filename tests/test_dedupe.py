@@ -106,6 +106,16 @@ def test_merge_keeps_known_eligibility_over_unknown() -> None:
     assert merge(make(eligibility=known), make()).eligibility == known
 
 
+def test_refresh_drops_a_verdict_the_edited_posting_no_longer_supports() -> None:
+    known = Eligibility(verdict="eligible", confidence=0.9, regions=["LATAM"], method="ats")
+    reclassified = Eligibility(verdict="unknown", confidence=0.0, regions=[], method="rules")
+    old, new = make(eligibility=known), make(eligibility=reclassified)
+    assert merge(old, new).eligibility == reclassified
+    # From another source of the same job, the known verdict still wins.
+    elsewhere = make(canonical_url="https://acme.com/jobs/1", eligibility=reclassified)
+    assert merge(old, elsewhere).eligibility == known
+
+
 def test_dedupe_batch_collapses_url_and_fingerprint_duplicates() -> None:
     a = make(canonical_url="https://jobs.lever.co/acme/1")
     a_again = make(canonical_url="https://jobs.lever.co/acme/1", employment_type="full-time")

@@ -37,6 +37,11 @@ class Settings(BaseSettings):
     llm_model: str | None = None
     llm_strict: bool = True
     llm_max_calls_per_run: int = Field(default=500, ge=0)
+    # USD per million tokens, only used for the cost estimate in llm_calls. Defaults are
+    # deepseek-flash peak prices (2026-12); off-peak is half. Set them for other models.
+    llm_price_cache_hit: float = Field(default=0.006, ge=0)
+    llm_price_cache_miss: float = Field(default=0.3, ge=0)
+    llm_price_output: float = Field(default=1.2, ge=0)
 
     contact_email: str | None = None
     user_agent: str | None = None

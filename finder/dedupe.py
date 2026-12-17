@@ -13,7 +13,7 @@ import hashlib
 from collections.abc import Iterable
 from typing import Any
 
-from finder.models.offer import Offer
+from finder.models.offer import Eligibility, Offer
 from finder.normalize import clean_whitespace, normalize_company
 
 # Lower is better.
@@ -35,8 +35,8 @@ def offer_id(canonical_url: str) -> str:
 def fingerprint(offer: Offer) -> str:
     """Secondary dedupe key.
 
-    DECISION: until eligibility has produced regions (milestone 3), or whenever it yields none, the
-    normalized ``location_raw`` stands in for them. Otherwise "Senior Engineer - US" and "Senior
+    DECISION: whenever eligibility yields no regions, the normalized ``location_raw`` stands in
+    for them. Otherwise "Senior Engineer - US" and "Senior
     Engineer - LATAM" at the same company would collapse into one record, and the eligible one
     could be lost.
     """
@@ -45,6 +45,15 @@ def fingerprint(offer: Offer) -> str:
     where = ",".join(regions) if regions else clean_whitespace(offer.location_raw or "").lower()
     key = "\x1f".join([company, offer.title_normalized, offer.remote_type, where])
     return _sha256(key)
+
+
+def _is_unclassified(eligibility: Eligibility) -> bool:
+    """The adapters' placeholder, i.e. the eligibility stage hasn't run on this record."""
+    return (
+        eligibility.verdict == "unknown"
+        and eligibility.method == "ats"
+        and eligibility.evidence is None
+    )
 
 
 def _is_empty(value: Any) -> bool:
@@ -62,7 +71,8 @@ def merge(a: Offer, b: Offer) -> Offer:
 
     DECISION: the same URL from the same kind of source is a re-poll, i.e. a full refresh: the
     newer record is taken as is, so a field the posting dropped (e.g. its salary) is dropped
-    here too instead of surviving from the old record.
+    here too instead of surviving from the old record. The same goes for its eligibility, once
+    classified: an edit from "Remote - LATAM" to "Remote" must not stay eligible.
     """
     if METHOD_RANK[b.extraction_method] <= METHOD_RANK[a.extraction_method]:
         primary, secondary = b, a
@@ -79,7 +89,10 @@ def merge(a: Offer, b: Offer) -> Offer:
         if len(secondary.description_text) > 2 * len(primary.description_text):
             update["description_text"] = secondary.description_text
             update["description_html"] = secondary.description_html or primary.description_html
-    if primary.eligibility.verdict == "unknown" and secondary.eligibility.verdict != "unknown":
+    known_beats_unknown = (
+        primary.eligibility.verdict == "unknown" and secondary.eligibility.verdict != "unknown"
+    )
+    if known_beats_unknown and (not refresh or _is_unclassified(primary.eligibility)):
         update["eligibility"] = secondary.eligibility
     update |= {
         "id": a.id,

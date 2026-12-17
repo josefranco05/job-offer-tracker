@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Sequence
+from dataclasses import asdict, dataclass
 from datetime import datetime
 from decimal import Decimal
 from typing import Any
@@ -11,7 +12,9 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from finder.dedupe import fingerprint, merge
-from finder.models.database import Company, OfferRow
+from finder.eligibility.classifier import CompanyMemory, content_hash
+from finder.llm.base import CallRecord
+from finder.models.database import Company, LlmCall, OfferRow
 from finder.models.offer import Eligibility, Offer, Salary
 from finder.normalize import normalize_company
 
@@ -57,8 +60,19 @@ def offer_values(offer: Offer) -> dict[str, Any]:
         "eligibility_evidence": offer.eligibility.evidence,
         "eligibility_method": offer.eligibility.method,
         "dedupe_fingerprint": fingerprint(offer),
+        "content_hash": content_hash(offer),
     }
     return values
+
+
+def _row_eligibility(row: OfferRow) -> Eligibility:
+    return Eligibility(
+        verdict=row.eligibility_verdict,  # pyright: ignore[reportArgumentType]
+        confidence=row.eligibility_confidence,
+        regions=list(row.eligibility_regions or []),
+        evidence=row.eligibility_evidence,
+        method=row.eligibility_method,  # pyright: ignore[reportArgumentType]
+    )
 
 
 def row_to_offer(row: OfferRow) -> Offer:
@@ -76,13 +90,7 @@ def row_to_offer(row: OfferRow) -> Offer:
         "canonical_url": row.canonical_url,
         "first_seen": row.first_seen,
         "salary": salary,
-        "eligibility": Eligibility(
-            verdict=row.eligibility_verdict,  # pyright: ignore[reportArgumentType]
-            confidence=row.eligibility_confidence,
-            regions=list(row.eligibility_regions or []),
-            evidence=row.eligibility_evidence,
-            method=row.eligibility_method,  # pyright: ignore[reportArgumentType]
-        ),
+        "eligibility": _row_eligibility(row),
     }
     return Offer.model_validate(data)
 
@@ -92,6 +100,51 @@ class UpsertResult:
     new: int = 0
     updated: int = 0
     merged: int = 0  # matched an existing record through the fingerprint, not the URL
+
+
+async def load_company_memory(
+    session: AsyncSession, *, ats: str, slug: str, domain: str | None
+) -> CompanyMemory:
+    """What earlier runs learned about the company behind an ATS board (§7.6)."""
+    company = await session.scalar(
+        select(Company).where(Company.ats == ats, Company.ats_slug == slug)
+    )
+    if company is None and domain:
+        company = await session.scalar(select(Company).where(Company.domain == domain))
+    if company is None:
+        return CompanyMemory()
+    return CompanyMemory(
+        status=company.colombia_eligibility,  # type: ignore[arg-type]
+        evidence=company.colombia_eligibility_evidence,
+    )
+
+
+def remember_company(company: Company, memory: CompanyMemory, *, now: datetime) -> None:
+    current = (company.colombia_eligibility, company.colombia_eligibility_evidence)
+    if memory.status == "unknown" or (memory.status, memory.evidence) == current:
+        return
+    company.colombia_eligibility = memory.status
+    company.colombia_eligibility_evidence = memory.evidence
+    company.colombia_eligibility_updated_at = now
+    company.updated_at = now
+
+
+async def load_llm_verdicts(
+    session: AsyncSession, offers: Sequence[Offer]
+) -> dict[str, Eligibility]:
+    """Stored LLM verdicts for these exact postings, by content hash, so they aren't paid twice."""
+    hashes = {content_hash(o) for o in offers}
+    rows = await session.scalars(
+        select(OfferRow).where(
+            OfferRow.eligibility_method == "llm",
+            OfferRow.canonical_url.in_([o.canonical_url for o in offers]),
+        )
+    )
+    return {r.content_hash: _row_eligibility(r) for r in rows if r.content_hash in hashes}
+
+
+async def record_llm_call(session: AsyncSession, call: CallRecord, *, run_id: int | None) -> None:
+    session.add(LlmCall(crawl_run_id=run_id, **asdict(call)))
 
 
 async def ensure_company(

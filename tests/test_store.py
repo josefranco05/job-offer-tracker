@@ -4,17 +4,20 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator, Iterator
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from typing import Any
 
 import httpx
 import pytest
 import respx
-from fakes import FakeClock, load_fixture, make_fetcher
+from fakes import FakeClock, FakeLLM, load_fixture, make_fetcher
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from finder.dedupe import offer_id
-from finder.models.database import Company, CrawlRun, OfferRow, session_scope
+from finder.eligibility.classifier import EligibilityAnswer
+from finder.llm.base import CallRecord, CallRecorder
+from finder.models.database import Company, CrawlRun, LlmCall, OfferRow, session_scope
 from finder.models.offer import Eligibility, Offer
 from finder.pipeline import poll_ats
 from finder.seeds import BoardSeed
@@ -213,3 +216,89 @@ async def test_poll_ats_all_boards_failing_marks_run_failed(
     async with session_scope(migrated_engine) as s:
         run = await s.get(CrawlRun, report.run_id)
         assert run is not None and run.status == "failed"
+
+
+async def test_poll_ats_classifies_and_remembers_companies(
+    migrated_engine: AsyncEngine, client: httpx.AsyncClient, router: respx.MockRouter
+) -> None:
+    boards: list[Any] = [
+        ("greenhouse", BoardSeed(slug="acmelabs")),
+        ("lever", BoardSeed(slug="globex")),
+    ]
+    report = await poll_ats(migrated_engine, make_fetcher(client), boards, clock=lambda: T0)
+    assert [(b.eligible, b.unknown) for b in report.boards] == [(1, 0), (1, 0)]
+    async with session_scope(migrated_engine) as s:
+        verdicts = {
+            r.title: (r.eligibility_verdict, r.eligibility_regions)
+            for r in (await s.scalars(select(OfferRow))).all()
+        }
+        assert verdicts == {
+            "Senior Backend Engineer (Python) - LATAM": ("eligible", ["LATAM"]),
+            "Staff Data Engineer": ("ineligible", ["US"]),
+            "Sr. Platform Engineer": ("eligible", ["AMERICAS", "CO"]),
+            "Account Executive": ("ineligible", ["US"]),
+        }
+        companies = (await s.scalars(select(Company))).all()
+        assert {c.colombia_eligibility for c in companies} == {"confirmed_yes"}
+        assert all(c.colombia_eligibility_updated_at == T0 for c in companies)
+        run = await s.get(CrawlRun, report.run_id)
+        assert run is not None and run.offers_eligible == 2
+
+
+async def test_poll_ats_logs_llm_calls_and_does_not_pay_twice(
+    migrated_engine: AsyncEngine, client: httpx.AsyncClient, router: respx.MockRouter
+) -> None:
+    posting = load_fixture("ats/lever_postings.json")[0]
+    posting["categories"] = {"location": "Remote"}
+    posting["additional"] = "<p>Join our distributed team.</p>"
+    router.get("https://api.lever.co/v0/postings/hooli").respond(200, json=[posting])
+    llms: list[FakeLLM] = []
+
+    class RecordingLLM(FakeLLM):
+        def __init__(self, record: CallRecorder) -> None:
+            super().__init__(
+                EligibilityAnswer(verdict="unknown", confidence=0.3, regions=[], evidence=None)
+            )
+            self.record = record
+
+        async def structured(self, prompt: Any, schema: Any) -> Any:
+            await self.record(
+                CallRecord(
+                    purpose=prompt.purpose,
+                    model="test-model",
+                    mode="strict",
+                    subject_url=prompt.subject_url,
+                    offer_id=prompt.offer_id,
+                    prompt_tokens=100,
+                    completion_tokens=10,
+                    cache_hit_tokens=90,
+                    cache_miss_tokens=10,
+                    cost_estimate_usd=Decimal("0.0001"),
+                    attempts=1,
+                    success=True,
+                    error=None,
+                    latency_ms=5,
+                )
+            )
+            return await super().structured(prompt, schema)
+
+    def factory(record: CallRecorder) -> FakeLLM:
+        llms.append(RecordingLLM(record))
+        return llms[-1]
+
+    boards: list[Any] = [("lever", BoardSeed(slug="hooli"))]
+    for _ in range(2):
+        report = await poll_ats(
+            migrated_engine, make_fetcher(client), boards, clock=lambda: T0, llm_factory=factory
+        )
+        assert report.failed == []
+    assert [llm.calls_made for llm in llms] == [1, 0]  # unchanged posting: verdict reused
+    assert all(llm.closed for llm in llms)
+    async with session_scope(migrated_engine) as s:
+        (call,) = (await s.scalars(select(LlmCall))).all()
+        assert (call.purpose, call.cache_hit_tokens) == ("eligibility", 90)
+        run = await s.get(CrawlRun, call.crawl_run_id)
+        assert run is not None and run.llm_calls_count == 1
+        offer = await s.scalar(select(OfferRow))
+        assert offer is not None and offer.eligibility_method == "llm"
+        assert offer.id == call.offer_id

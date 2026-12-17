@@ -1,13 +1,13 @@
 """Stage orchestration (CLAUDE.md §7).
 
-Milestone 2: ``poll_ats`` = ATS adapter → normalize (inside the adapter) → dedupe → store.
-Eligibility (§7.6) slots in between normalize and dedupe in milestone 3.
+``poll_ats`` = ATS adapter → normalize (inside the adapter) → eligibility → dedupe → store.
 """
 
 from __future__ import annotations
 
 import asyncio
 import logging
+from collections import Counter
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
@@ -23,16 +23,28 @@ from finder.crawl.blocklist import Blocklist
 from finder.crawl.fetcher import Fetcher
 from finder.crawl.ratelimit import RateLimiter
 from finder.dedupe import dedupe_batch
+from finder.eligibility.classifier import CompanyMemory, classify_offers
+from finder.llm.base import CallRecord, CallRecorder, LLMProvider
 from finder.models.database import CrawlRun, session_scope
 from finder.models.offer import Offer
 from finder.seeds import AtsName, BoardSeed
 from finder.sources.base import BoardContext, SourceError
 from finder.sources.registry import make_adapter
-from finder.store import ensure_company, upsert_offers
+from finder.store import (
+    ensure_company,
+    load_company_memory,
+    load_llm_verdicts,
+    record_llm_call,
+    remember_company,
+    upsert_offers,
+)
 
 log = logging.getLogger(__name__)
 
 REQUEST_TIMEOUT_SECONDS = 30.0
+
+# Builds the run's LLM provider around a call recorder; None when no LLM is configured.
+LLMFactory = Callable[[CallRecorder], LLMProvider | None]
 
 
 @dataclass
@@ -42,6 +54,8 @@ class BoardResult:
     found: int = 0
     new: int = 0
     updated: int = 0
+    eligible: int = 0
+    unknown: int = 0
     error: str | None = None
 
 
@@ -94,8 +108,9 @@ async def poll_ats(
     max_concurrency: int = 10,
     clock: Callable[[], datetime] | None = None,
     params: dict[str, Any] | None = None,
+    llm_factory: LLMFactory | None = None,
 ) -> PollReport:
-    """Poll each board, then dedupe and store its offers.
+    """Poll each board, then classify, dedupe and store its offers.
 
     Boards are fetched concurrently (the fetcher's per-host rate limit still applies; most
     boards of one ATS share an API host). Each board is stored in its own transaction, so one
@@ -107,6 +122,14 @@ async def poll_ats(
         session.add(run)
         await session.flush()
         run_id = run.id
+
+    async def record(call: CallRecord) -> None:
+        async with session_scope(engine) as session:
+            await record_llm_call(session, call, run_id=run_id)
+
+    llm = llm_factory(record) if llm_factory else None
+    if llm is None:
+        log.info("llm fallback off", extra={"reason": "not_configured"})
 
     report = PollReport(run_id=run_id)
     semaphore = asyncio.Semaphore(max_concurrency)
@@ -127,17 +150,28 @@ async def poll_ats(
                 extra={"ats": ats, "slug": board.slug, "reason": exc.reason, "status": exc.status},
             )
             return result
-        offers = dedupe_batch(offers)
-        result.found = len(offers)
-        async with write_lock:
-            try:
+        try:
+            offers, memory = await _classify_board(
+                engine, ats=ats, board=board, offers=offers, llm=llm
+            )
+            offers = dedupe_batch(offers)
+            async with write_lock:
                 stored = await _store_board(
-                    engine, ats=ats, board=board, offers=offers, run_id=run_id, now=now_fn()
+                    engine,
+                    ats=ats,
+                    board=board,
+                    offers=offers,
+                    memory=memory,
+                    run_id=run_id,
+                    now=now_fn(),
                 )
-            except Exception as exc:
-                log.exception("store failed", extra={"ats": ats, "slug": board.slug})
-                result.error = f"store_failed: {type(exc).__name__}"
-                return result
+        except Exception as exc:
+            log.exception("store failed", extra={"ats": ats, "slug": board.slug})
+            result.error = f"store_failed: {type(exc).__name__}"
+            return result
+        verdicts = Counter(o.eligibility.verdict for o in offers)
+        result.found = len(offers)
+        result.eligible, result.unknown = verdicts["eligible"], verdicts["unknown"]
         result.new, result.updated = stored
         log.info(
             "board polled",
@@ -147,6 +181,8 @@ async def poll_ats(
                 "found": result.found,
                 "new": result.new,
                 "updated": result.updated,
+                "eligible": result.eligible,
+                "unknown": result.unknown,
             },
         )
         return result
@@ -154,13 +190,30 @@ async def poll_ats(
     try:
         report.boards = list(await asyncio.gather(*(one(a, b) for a, b in boards)))
     except BaseException:
-        await _finish_run(engine, run_id, report, fetcher, now_fn(), status="aborted")
+        await _finish_run(engine, run_id, report, fetcher, now_fn(), status="aborted", llm=llm)
         raise
+    finally:
+        if llm is not None:
+            await llm.aclose()
     all_failed = bool(report.boards) and len(report.failed) == len(report.boards)
-    await _finish_run(
-        engine, run_id, report, fetcher, now_fn(), status="failed" if all_failed else "completed"
-    )
+    status = "failed" if all_failed else "completed"
+    await _finish_run(engine, run_id, report, fetcher, now_fn(), status=status, llm=llm)
     return report
+
+
+async def _classify_board(
+    engine: AsyncEngine,
+    *,
+    ats: str,
+    board: BoardSeed,
+    offers: list[Offer],
+    llm: LLMProvider | None,
+) -> tuple[list[Offer], CompanyMemory]:
+    # The session is closed before classifying: LLM calls must not hold a DB connection.
+    async with session_scope(engine) as session:
+        memory = await load_company_memory(session, ats=ats, slug=board.slug, domain=board.domain)
+        known = await load_llm_verdicts(session, offers)
+    return await classify_offers(offers, memory=memory, llm=llm, known=known)
 
 
 async def _store_board(
@@ -169,6 +222,7 @@ async def _store_board(
     ats: str,
     board: BoardSeed,
     offers: list[Offer],
+    memory: CompanyMemory,
     run_id: int,
     now: datetime,
 ) -> tuple[int, int]:
@@ -183,6 +237,7 @@ async def _store_board(
                 session, name=company_name, domain=domain, ats=ats, slug=board.slug
             )
             company_id = company.id
+            remember_company(company, memory, now=now)
         result = await upsert_offers(session, offers, now=now, run_id=run_id, company_id=company_id)
     return result.new, result.updated
 
@@ -195,6 +250,7 @@ async def _finish_run(
     now: datetime,
     *,
     status: str,
+    llm: LLMProvider | None,
 ) -> None:
     errors = [f"{b.ats}:{b.slug}: {b.error}" for b in report.failed]
     async with session_scope(engine) as session:
@@ -206,4 +262,6 @@ async def _finish_run(
         run.pages_fetched = fetcher.requests_made
         run.offers_found = sum(b.found for b in report.boards)
         run.offers_new = sum(b.new for b in report.boards)
+        run.offers_eligible = sum(b.eligible for b in report.boards)
+        run.llm_calls_count = llm.calls_made if llm is not None else 0
         run.error = "\n".join(errors) or None

@@ -137,7 +137,8 @@ def test_poll_ats_then_show(
 
     default = runner.invoke(app, ["show"])
     assert default.exit_code == 0
-    assert "No offers." in default.output  # nothing is classified eligible before milestone 3
+    assert "Sr. Platform Engineer" in default.output  # Remote - Americas | Bogotá
+    assert "Account Executive" not in default.output  # on-site in Austin
 
     listing = runner.invoke(app, ["show", "--all"])
     assert listing.exit_code == 0
