@@ -1,12 +1,14 @@
 """ATS adapter registry and URL fingerprinting (CLAUDE.md §7.1).
 
-HTML fingerprinting (embedded widget scripts on crawled career pages) arrives with the crawler in
-milestone 4; URL fingerprinting is here already so ``seed add`` accepts board URLs.
+``fingerprint_url`` reads one URL; ``find_boards`` reads a whole page or posting, where the board
+shows up as a link, an iframe or the ATS's embed script.
 """
 
 from __future__ import annotations
 
+import html
 import re
+from collections import Counter
 from collections.abc import Callable
 from datetime import datetime
 from urllib.parse import parse_qs, urlsplit
@@ -55,3 +57,20 @@ def fingerprint_url(url: str) -> tuple[AtsName, str] | None:
         if m and m.group("slug").lower() not in _NOT_SLUGS:
             return ats, m.group("slug")
     return None
+
+
+# The URL as it appears in HTML, JSON ("https:\\/\\/jobs.lever.co\\/acme") or entity-escaped HTML.
+_ATS_URL = re.compile(
+    r"(?:[\w-]+\.)*(?:greenhouse\.io|lever\.co|ashbyhq\.com)/[^\s\"'<>\\)\]|]*", re.IGNORECASE
+)
+
+
+def find_boards(text: str) -> Counter[tuple[AtsName, str]]:
+    """Boards whose URL appears in ``text`` (HTML or plain), with how often."""
+    plain = html.unescape(text.replace("\\/", "/").replace("&#x2F;", "/"))
+    found: Counter[tuple[AtsName, str]] = Counter()
+    for m in _ATS_URL.finditer(plain):
+        board = fingerprint_url(m.group(0).rstrip(".,;:"))
+        if board is not None:
+            found[board] += 1
+    return found

@@ -1,5 +1,65 @@
 # Changelog
 
+## Milestone 9 — Playwright escalation (2026-12-17)
+
+- Career and posting pages with no structured data, no ATS and under 500 characters of text are
+  rendered in headless Chromium. If that helps, the domain is remembered as `js_required`.
+- The browser follows the same robots.txt, blocklist, rate limit and blocking rules, also for the
+  requests a page makes itself. Loading a page counts as one request for the rate limit.
+- Needs `uv run playwright install chromium`; without it those pages are skipped. `FINDER_BROWSER=false`
+  turns it off.
+
+## Milestone 8 — Freshness and yield stats (2026-12-17)
+
+- `finder run`: feeds, discovery, crawl, ATS boards and freshness, each taking only what is due.
+- Offers close after missing from two complete listings in a row, on 404/410, when `validThrough` passes, or after
+  45 days unseen. Pages of eligible feed offers are checked every 3 days.
+- Boards and sites without eligible offers are visited less and less often.
+- `finder stats` and `finder explain <id>`.
+
+## Milestone 7 — Extraction cascade (2026-12-17)
+
+- `finder/extract/`: JSON-LD (including `@graph` and malformed JSON), microdata, page title and text,
+  then the LLM. An LLM title that isn't on the page is rejected.
+- Page classification: heuristics first, the LLM only for ambiguous pages.
+- Eligibility: "anywhere" and "worldwide" in sentences about the product no longer count.
+
+## Milestone 6 — Crawler core (2026-12-17)
+
+- `finder crawl [--domain X]`: career pages, usual paths and sitemaps, in English and Spanish, with a
+  frontier in Postgres. Links to other roles aren't fetched.
+- A career page that uses Greenhouse, Lever or Ashby is handed to `poll-ats`.
+- CAPTCHAs, challenges and login walls block the host at once; three failed runs in a row do too.
+- robots.txt is stored between runs. `domains.yaml` now applies depth, page cap and `js_required`, and
+  its rates cover subdomains. Cookies are not kept.
+
+## Milestone 5 — Board discovery (2026-12-17)
+
+- `finder discover-boards`: ATS links in stored offers, and likely slugs of companies seen in feeds and
+  in the `remoteintech/remote-jobs` directory. `poll-ats` checks the guesses, up to
+  `FINDER_MAX_BOARDS_PER_RUN` per run.
+- Common Crawl is not used: its robots.txt disallows everything.
+- The same job posted once per city is stored once (one live board went from 541 offers to 14).
+- Migration `0004`: `ats_boards`, crawl schedule, `offers.source_key`.
+- Tests no longer read the owner's database.
+
+## Milestone 4 — Job feeds and role filter (2026-12-17)
+
+- Scope change: the tool now finds offers at companies you haven't heard of. `seeds.yaml` is optional.
+- `finder poll-feeds [--feed X]`: Himalayas, Get on Board, We Work Remotely, Jobicy, Remote OK and
+  Hacker News "Who is hiring?" (`finder/feeds/`, configured in `config/feeds.yaml`). Offers keep the
+  feed's name and link back to its page, as their terms ask.
+- `config/roles.yaml`: yes/no filter on titles. Feed offers outside it aren't stored; `show` hides
+  the rest unless `--any-role`.
+- Not included: Remotive (its robots.txt disallows `/api/`).
+- We Work Remotely labels imported postings "Anywhere in the World" and puts the real location in a
+  "Headquarters" line. That line now wins, which removed most false positives from this feed.
+- Eligibility: a bare "worldwide" location loses to an explicit limit in the text; a "Headquarters:"
+  line is not a hiring area; "Central/South America" and "some countries in South America" parse.
+- robots.txt is now matched as RFC 9309 says (longest match, wildcards, merged groups). Python's
+  built-in parser took the first match and read `*` literally, so it allowed disallowed URLs.
+- Migration `0003`: `offers.feed`.
+
 ## Milestone 3 — Eligibility (2026-12-17)
 
 - `finder/eligibility/`: every polled offer now gets a verdict, confidence, regions and verbatim

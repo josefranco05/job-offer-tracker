@@ -279,9 +279,12 @@ def _answer(response: Any) -> str:
 
 
 def provider_from_settings(
-    settings: Settings, on_call: CallRecorder | None = None
+    settings: Settings, on_call: CallRecorder | None = None, budget: Budget | None = None
 ) -> OpenAICompatProvider | None:
-    """The configured provider, or ``None`` when the API key or model name is missing."""
+    """The configured provider, or ``None`` when the API key or model name is missing.
+
+    Pass one ``budget`` to several providers to cap them together.
+    """
     key = settings.llm_api_key.get_secret_value() if settings.llm_api_key else ""
     if not key or not settings.llm_model:
         return None
@@ -293,7 +296,7 @@ def provider_from_settings(
         openai.AsyncOpenAI(base_url=settings.llm_base_url, api_key=key, timeout=TIMEOUT_SECONDS),
         model=settings.llm_model,
         strict=settings.llm_strict,
-        budget=Budget(settings.llm_max_calls_per_run),
+        budget=budget or Budget(settings.llm_max_calls_per_run),
         prices=Prices(
             cache_hit=settings.llm_price_cache_hit,
             cache_miss=settings.llm_price_cache_miss,

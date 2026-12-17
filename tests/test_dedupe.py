@@ -168,3 +168,22 @@ def test_merge_still_fills_gaps_across_different_sources() -> None:
     merged = merge(from_jsonld, from_ats)
     assert merged.extraction_method == "ats"  # ats is primary...
     assert merged.salary == salary  # ...and its missing salary is filled from json-ld
+
+
+def test_one_record_per_role_posted_city_by_city() -> None:
+    def copy(place: str, verdict: str) -> Offer:
+        return make(
+            canonical_url=f"https://jobs.lever.co/acme/{place}",
+            location_raw=place,
+            eligibility={
+                "verdict": verdict,
+                "confidence": 0.9,
+                "regions": [place],
+                "method": "ats",
+            },
+        )
+
+    copies = [copy("BR", "ineligible"), copy("CO", "eligible"), copy("AR", "ineligible")]
+    other = make(canonical_url="https://jobs.lever.co/acme/x", description_text="Another.")
+    assert dedupe_batch([*copies, other]) == [copies[1], other]
+    assert dedupe_batch([copies[0], copies[2]]) == [copies[2]]  # stable: lowest URL

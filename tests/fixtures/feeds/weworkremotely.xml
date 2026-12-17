@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:media="http://search.yahoo.com/mrss"><channel><title>We Work Remotely</title>
+<item><title>Acme: Senior Python Developer</title><region>Anywhere in the World</region><country>🇺🇸 United States of America</country>
+<type>Full-Time</type><description>&lt;p&gt;&lt;strong&gt;Headquarters:&lt;/strong&gt; Minneapolis, MN&lt;/p&gt;&lt;div&gt;Build APIs: queues and jobs.&lt;/div&gt;</description>
+<pubDate>Thu, 11 Dec 2026 10:00:00 +0000</pubDate><guid>https://weworkremotely.com/remote-jobs/acme-senior-python-developer</guid>
+<link>https://weworkremotely.com/remote-jobs/acme-senior-python-developer</link></item>
+<item><title>Globex: Backend Engineer: Payments</title><region>Anywhere in the World</region><type>Full-Time</type>
+<description>&lt;p&gt;&lt;strong&gt;Headquarters:&lt;/strong&gt; Remote, Canada&lt;/p&gt;&lt;div&gt;Payments.&lt;/div&gt;</description>
+<pubDate>Wed, 10 Dec 2026 10:00:00 +0000</pubDate><guid>https://weworkremotely.com/remote-jobs/globex-backend-engineer</guid></item>
+<item><title>Initech: SRE</title><region>USA Only</region><description>&lt;p&gt;On call.&lt;/p&gt;</description>
+<guid>https://weworkremotely.com/remote-jobs/initech-sre</guid></item>
+<item><title>No company here</title><guid>https://weworkremotely.com/remote-jobs/x</guid></item>
+</channel></rss>

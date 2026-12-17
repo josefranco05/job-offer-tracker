@@ -16,7 +16,11 @@ The full system will have several components (finder → scorer → CV tailor �
 ## 2. Scope
 
 ### In scope
+- **Finding offers at companies the owner has never heard of.** This is the point of the tool. `seeds.yaml` is an optional list of favorites, never a prerequisite.
+- Polling public remote-job feeds that cover many companies (Himalayas, Get on Board, We Work Remotely, Jobicy, Remote OK, Hacker News "Who is hiring?").
+- Discovering ATS boards in bulk: links in offers already found, likely board slugs of companies seen in feeds and in a public directory of remote companies, and career pages that embed an ATS.
 - Polling public ATS job-board APIs (Greenhouse, Lever, Ashby first, with an adapter interface for more).
+- A coarse target-role filter on job titles (`config/roles.yaml`).
 - A general crawler for company career pages and job boards that allow it.
 - Extraction cascade: ATS adapter → JSON-LD `JobPosting` → microdata/OpenGraph → LLM fallback.
 - Location eligibility classification (Colombia / LATAM / Americas / worldwide).
@@ -24,7 +28,7 @@ The full system will have several components (finder → scorer → CV tailor �
 - A CLI to run crawls and inspect results.
 
 ### Out of scope (do not build)
-- Scoring offers against the owner's profile, CV tailoring, applying, inbox parsing. These are other components.
+- Scoring or ranking offers against the owner's profile (the role filter is a yes/no on the title, nothing more), CV tailoring, applying, inbox parsing. These are other components.
 - A web UI. The CLI plus SQL is enough for now.
 - Kafka, Airflow, Kubernetes, microservices. This is a **single-user modular monolith**.
 
@@ -62,7 +66,8 @@ Keep dependencies minimal. Ask before adding anything not listed here.
 finder/
   __init__.py
   config.py              # pydantic-settings; env vars prefixed FINDER_
-  cli.py                 # typer app: crawl, poll-ats, seed, show, stats, explain
+  cli.py                 # typer app: run, poll-feeds, discover-boards, poll-ats, crawl, seed, show, stats, explain
+  roles.py               # target-role title filter
   models/
     offer.py             # Offer, Eligibility, Salary (pydantic)
     database.py                # SQLAlchemy tables
@@ -72,9 +77,18 @@ finder/
     lever.py
     ashby.py
     registry.py          # ATS fingerprinting: URL/HTML -> adapter
+    boards.py            # ATS board discovery: links in offers, slug guesses, poll schedule
+    directory.py         # public directory of remote companies
+  feeds/                 # one module per remote-job feed, plus config.py and base.py
   crawl/
+    crawler.py           # one site from start to end
     frontier.py          # Postgres-backed URL frontier (SELECT ... FOR UPDATE SKIP LOCKED)
-    fetcher.py           # httpx + robots + rate limit + retries + Playwright escalation
+    fetcher.py           # httpx + robots + rate limit + retries
+    browser.py           # Playwright rendering, under the fetcher's rules
+    blocks.py            # recognizes challenges and login walls
+    state.py             # robots and block status kept in Postgres
+    domains.py           # config/domains.yaml
+    page.py              # a fetched page and its derived views
     robots.py
     ratelimit.py
     discovery.py         # career-page discovery, sitemaps, link following
@@ -89,7 +103,10 @@ finder/
     classifier.py        # structured -> rules -> LLM; returns Eligibility
   normalize.py           # titles, locations, salary, remote type
   dedupe.py
-  pipeline.py            # orchestrates the stages
+  pipeline.py            # feeds, board discovery, ATS polling
+  runs.py                # config + one function per stage; `finder run`
+  freshness.py           # closing offers that are gone
+  stats.py               # queries behind `stats` and `explain`
   llm/
     base.py              # LLMProvider protocol: structured(prompt, schema) -> BaseModel
     openai_compat.py     # DeepSeek / any OpenAI-compatible API
@@ -97,8 +114,9 @@ finder/
 config/
   blocklist.txt
   domains.yaml           # per-domain overrides (rate, depth, caps, js_required)
-  seeds.yaml             # companies/domains/ATS board slugs to watch
-  search_queries.yaml    # discovery queries (later milestone)
+  seeds.yaml             # optional favorites: domains and ATS board slugs to always watch
+  feeds.yaml             # job feeds to poll and their queries
+  roles.yaml             # target job titles (include/exclude)
 migrations/
 tests/
   fixtures/              # saved HTML/JSON samples, real-world shaped
@@ -128,8 +146,9 @@ class Offer(BaseModel):
     source_url: str
     canonical_url: str
     apply_url: str | None
-    source_type: Literal["ats_api", "crawl"]
+    source_type: Literal["ats_api", "feed", "crawl"]
     ats: str | None               # "greenhouse", "lever", ...
+    feed: str | None              # "himalayas", "remoteok", ...; the source to credit
     company: str
     company_domain: str | None
     title: str
@@ -145,19 +164,28 @@ class Offer(BaseModel):
     first_seen: datetime
     last_seen: datetime
     status: Literal["open", "closed"]
-    extraction_method: Literal["ats", "jsonld", "microdata", "llm"]
+    extraction_method: Literal["ats", "jsonld", "feed", "microdata", "llm"]
     eligibility: Eligibility
 ```
 
-Database tables: `offers`, `frontier_urls`, `domains` (robots cache, block status, JS-required flag, yield stats), `companies` (domain, ATS, known eligibility for Colombia: `confirmed_yes`, `confirmed_no` or `unknown`), `crawl_runs`, `llm_calls` (tokens, cache hits, cost estimate, purpose).
+Database tables: `offers`, `frontier_urls`, `domains` (robots cache, block status, JS-required flag, yield stats), `companies` (domain, ATS, known eligibility for Colombia: `confirmed_yes`, `confirmed_no` or `unknown`), `ats_boards` (discovered boards, where they came from, yield, next poll), `crawl_runs`, `llm_calls` (tokens, cache hits, cost estimate, purpose).
 
 ## 7. Pipeline
 
 ```
+feeds ─────────────────────────────┐
+offers + directory → ATS boards ───┤
 seeds → discovery → frontier → fetch → classify → extract → normalize → eligibility → dedupe → store
 ```
 
-### 7.1 ATS adapters (Milestone 2)
+### 7.0 Job feeds and board discovery
+- Feeds: structured data from sites that list many companies. Each feed links to its own page (`source_url`) and is named in `Offer.feed`, because their terms ask for credit and a link back. Personal use only: never republish feed data.
+- §3 applies to feeds too. A feed whose robots.txt disallows its API is not used (Remotive).
+- Titles outside `config/roles.yaml` are dropped before classification and not stored.
+- Company memory is not applied to feeds: the "company" is often a recruiter.
+- Board discovery: ATS links in stored offers, and likely slugs for companies seen in feeds and in the `remoteintech/remote-jobs` directory (remote companies hiring worldwide or in the Americas). A guessed slug is a candidate until its board answers. Discovered boards go to `ats_boards`, not `seeds.yaml`; the directory's company domains feed the crawler. Common Crawl is not used: its robots.txt disallows everything (§3). Boards without eligible target-role offers are polled less and less often; boards that 404 are dropped.
+
+### 7.1 ATS adapters
 Public, unauthenticated endpoints:
 - Greenhouse: `https://boards-api.greenhouse.io/v1/boards/{slug}/jobs?content=true`
 - Lever: `https://api.lever.co/v0/postings/{slug}?mode=json`
@@ -204,10 +232,10 @@ Update `companies.colombia_eligibility` when there's high-confidence evidence.
 ### 7.7 Normalization and dedupe
 - Normalize titles (strip "Sr."/"Senior" variants into `seniority`, remove location suffixes), locations, and salary (parse ranges, currency, period).
 - `canonical_url`: strip tracking params (`utm_*`, `gh_src`, `lever-source`, etc.) and honor `<link rel=canonical>`.
-- Dedupe key: canonical URL first, then a fingerprint of `(company_domain or normalized company, title_normalized, remote_type, regions)`. When merging, keep the richest record and prefer data from `ats` over `jsonld`, and either over `llm`.
+- Dedupe key: canonical URL first, then a fingerprint of `(company_domain or normalized company, title_normalized, remote_type, regions)`. When merging, keep the richest record and prefer data from `ats` over `jsonld` over `feed` over `microdata` over `llm`.
 
 ### 7.8 Freshness and yield stats
-- Re-poll ATS boards and re-crawl listings on schedule. An offer missing from its listing or ATS feed in 2 consecutive runs, or returning 404/410, becomes `status=closed`.
+- Re-poll ATS boards and re-crawl listings on schedule. An offer missing from its listing or ATS feed in 2 consecutive runs, or returning 404/410, becomes `status=closed`. Feeds only show a recent window, so absence from a feed proves nothing: feed offers are closed when their page returns 404/410 or after 45 days unseen.
 - Per domain and company: offers found, eligible count, eligible rate, last eligible date. The frontier priority uses these numbers, so domains with zero eligible offers after N runs (default 5) are deprioritized.
 
 ### 7.9 LLM usage (DeepSeek, OpenAI-compatible)
@@ -223,15 +251,18 @@ Update `companies.colombia_eligibility` when there's high-confidence evidence.
 ## 8. CLI
 
 ```
-finder poll-ats [--slug X --ats greenhouse]      # poll all or one ATS board from seeds.yaml
+finder run                                         # everything due: feeds, boards, crawl, freshness
+finder poll-feeds [--feed himalayas]               # poll the remote-job feeds
+finder discover-boards [--ats greenhouse]          # find ATS boards in bulk
+finder poll-ats [--slug X --ats greenhouse]        # poll seeded and due discovered boards, or one
 finder crawl [--domain example.com] [--max-pages N] [--max-depth N]
 finder seed add <domain|ats:slug>
-finder show [--eligible-only] [--since 7d] [--format table|json]
+finder show [--eligible-only|--all] [--any-role] [--since 7d] [--format table|json]
 finder stats                                       # yield per source, LLM usage/cost, blocked domains
 finder explain <offer_id>                          # eligibility evidence + extraction method
 ```
 
-`show` defaults to `eligible-only` and open offers.
+`show` defaults to `eligible-only`, open offers with a target-role title.
 
 ## 9. Milestones
 
@@ -240,10 +271,12 @@ Each milestone ends with passing tests, ruff and mypy clean, and a short note ad
 1. **Skeleton**: pyproject, docker-compose Postgres, config, DB models, Alembic baseline, CLI stub.
 2. **ATS adapters**: Greenhouse, Lever, Ashby; seeds.yaml; `poll-ats`; normalization; dedupe; store.
 3. **Eligibility**: structured + rules + company memory, tested on a fixture set of at least 30 real-shaped location strings and description snippets. LLM provider interface plus the OpenAI-compatible implementation and strict-schema converter, mocked in tests.
-4. **Crawler core**: robots, rate limit, retries, blocklist, frontier, fetcher, discovery, ATS fingerprinting on crawled pages.
-5. **Extraction cascade**: JSON-LD, microdata, LLM fallback; classification.
-6. **Freshness and yield stats**: closing offers, frontier prioritization, `stats` and `explain`.
-7. **Playwright escalation.**
+4. **Job feeds and role filter**: feed adapters, `feeds.yaml`, `roles.yaml`, `poll-feeds`.
+5. **Board discovery**: ATS links in stored offers, company directory, slug guesses, `ats_boards`, yield-based polling.
+6. **Crawler core**: robots, rate limit, retries, blocklist, frontier, fetcher, discovery, ATS fingerprinting on crawled pages.
+7. **Extraction cascade**: JSON-LD, microdata, LLM fallback; classification.
+8. **Freshness and yield stats**: closing offers, frontier prioritization, `stats`, `explain`, `run`.
+9. **Playwright escalation.**
 
 Don't start a milestone before the previous one is green.
 

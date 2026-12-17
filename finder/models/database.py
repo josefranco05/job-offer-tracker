@@ -32,6 +32,7 @@ from sqlalchemy import (
     Numeric,
     String,
     Text,
+    UniqueConstraint,
     func,
     text,
 )
@@ -68,7 +69,10 @@ DOMAIN_STATUSES = ("active", "blocked")
 COLOMBIA_ELIGIBILITY = ("confirmed_yes", "confirmed_no", "unknown")
 FRONTIER_STATUSES = ("pending", "in_progress", "done", "skipped", "failed")
 PAGE_TYPES = ("posting", "listing", "other")
-RUN_KINDS = ("poll_ats", "crawl")
+RUN_KINDS = ("poll_ats", "poll_feeds", "crawl", "discover", "freshness")
+BOARD_STATUSES = ("candidate", "active", "missing")
+BOARD_SOURCES = ("seed", "offer_link", "crawl", "feed_company", "directory")
+SITE_SOURCES = ("seed", "directory")
 RUN_STATUSES = ("running", "completed", "failed", "aborted")
 LLM_PURPOSES = ("extract", "classify", "eligibility")
 LLM_MODES = ("strict", "json")
@@ -104,7 +108,10 @@ class Base(DeclarativeBase):
 
 class Domain(Base):
     __tablename__ = "domains"
-    __table_args__ = (one_of("status", DOMAIN_STATUSES, "status"),)
+    __table_args__ = (
+        one_of("status", DOMAIN_STATUSES, "status"),
+        one_of("source", SITE_SOURCES, "source", nullable=True),
+    )
 
     domain: Mapped[str] = mapped_column(String(255), primary_key=True)  # lowercased host
     status: Mapped[str] = mapped_column(String(16), server_default="active")
@@ -119,6 +126,12 @@ class Domain(Base):
     crawl_delay_seconds: Mapped[float | None] = mapped_column(Float)
 
     js_required: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+
+    # Company sites to crawl have a source; other rows only hold robots.txt and block state.
+    source: Mapped[str | None] = mapped_column(String(16))
+    company: Mapped[str | None] = mapped_column(Text)
+    careers_url: Mapped[str | None] = mapped_column(Text)
+    next_crawl_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     offers_found: Mapped[int] = mapped_column(Integer, server_default="0")
     eligible_count: Mapped[int] = mapped_column(Integer, server_default="0")
@@ -156,6 +169,37 @@ class Company(Base):
 
     created_at: Mapped[datetime] = _now()
     updated_at: Mapped[datetime] = _now()
+
+
+class AtsBoard(Base):
+    """A known ATS board, its yield and when to poll it next (§7.0)."""
+
+    __tablename__ = "ats_boards"
+    __table_args__ = (
+        one_of("status", BOARD_STATUSES, "status"),
+        one_of("source", BOARD_SOURCES, "source"),
+        UniqueConstraint("ats", "slug"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    ats: Mapped[str] = mapped_column(String(32))
+    slug: Mapped[str] = mapped_column(String(255))
+    company: Mapped[str | None] = mapped_column(Text)
+    # candidate: a guess nobody has checked; missing: the board answered 404.
+    status: Mapped[str] = mapped_column(String(16), server_default="candidate")
+    source: Mapped[str] = mapped_column(String(16))
+    found_in: Mapped[str | None] = mapped_column(Text)  # URL or company it came from
+
+    offers_found: Mapped[int] = mapped_column(Integer, server_default="0")  # target roles
+    eligible_count: Mapped[int] = mapped_column(Integer, server_default="0")
+    last_eligible_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    polls: Mapped[int] = mapped_column(Integer, server_default="0")
+    empty_polls: Mapped[int] = mapped_column(Integer, server_default="0")  # in a row
+    last_polled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    next_poll_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), index=True
+    )
+    created_at: Mapped[datetime] = _now()
 
 
 class CrawlRun(Base):
@@ -248,6 +292,7 @@ class OfferRow(Base):
     apply_url: Mapped[str | None] = mapped_column(Text)
     source_type: Mapped[str] = mapped_column(String(16))
     ats: Mapped[str | None] = mapped_column(String(32))
+    feed: Mapped[str | None] = mapped_column(String(32))
     company: Mapped[str] = mapped_column(Text)
     company_domain: Mapped[str | None] = mapped_column(String(255))
     company_id: Mapped[int | None] = mapped_column(ForeignKey("companies.id"), index=True)
@@ -273,6 +318,9 @@ class OfferRow(Base):
     missing_runs: Mapped[int] = mapped_column(Integer, server_default="0")  # §7.8: 2 → closed
     last_seen_run_id: Mapped[int | None] = mapped_column(ForeignKey("crawl_runs.id"))
     extraction_method: Mapped[str] = mapped_column(String(16))
+    # What lists this offer and so can tell when it's gone: "lever:acme", or a crawled site.
+    source_key: Mapped[str | None] = mapped_column(String(300), index=True)
+    last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     eligibility_verdict: Mapped[str] = mapped_column(String(16))
     eligibility_confidence: Mapped[float] = mapped_column(Float)

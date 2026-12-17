@@ -4,8 +4,9 @@ Every request goes through: blocklist → robots.txt → per-domain rate limit �
 exponential backoff + jitter on 429/503 and network errors, honoring ``Retry-After``. Redirects
 are followed by hand so each hop is checked against the blocklist and robots.txt again.
 
-Milestone 2 scope: what ATS API polling needs. Milestone 4 adds conditional GET, content hashes,
-challenge/login-wall detection and the cross-run ``blocked`` status; milestone 7 adds Playwright.
+A challenge or CAPTCHA marks the host ``blocked`` and nothing is requested from it again. The
+outcome of every host is kept in ``outcomes``, so hosts that fail run after run can be blocked too
+(``finder/crawl/state.py`` stores both).
 """
 
 from __future__ import annotations
@@ -13,7 +14,8 @@ from __future__ import annotations
 import asyncio
 import logging
 import random
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from urllib.parse import urljoin, urlsplit
@@ -21,8 +23,9 @@ from urllib.parse import urljoin, urlsplit
 import httpx
 
 from finder.crawl.blocklist import Blocklist
+from finder.crawl.blocks import detect_challenge
 from finder.crawl.ratelimit import RateLimiter, Sleep
-from finder.crawl.robots import RobotsCache, RobotsFetchRefusedError
+from finder.crawl.robots import RobotsCache, RobotsFetchRefusedError, RobotsPolicy, RobotsStore
 
 log = logging.getLogger(__name__)
 
@@ -43,6 +46,19 @@ class FetchError(Exception):
 
 class SkippedError(FetchError):
     """Fetching was skipped on purpose (blocklist, robots.txt). Not a failure of the host."""
+
+
+class BlockedError(FetchError):
+    """The host refuses crawlers (challenge, CAPTCHA, login wall). It's now marked blocked."""
+
+
+@dataclass
+class HostOutcome:
+    """What one host did during a run."""
+
+    answered: int = 0
+    refused: int = 0  # 403, or 429/503 after every retry
+    unreachable: int = 0  # network errors after every retry
 
 
 def parse_retry_after(value: str | None, *, now: datetime | None = None) -> float | None:
@@ -74,6 +90,8 @@ class Fetcher:
         max_backoff: float = 60.0,
         sleep: Sleep = asyncio.sleep,
         jitter: Callable[[], float] = random.random,
+        robots_store: RobotsStore | None = None,
+        blocked_hosts: Iterable[str] = (),
     ) -> None:
         self._client = client
         self._ua = user_agent
@@ -84,8 +102,47 @@ class Fetcher:
         self._max_backoff = max_backoff
         self._sleep = sleep
         self._jitter = jitter
-        self.robots = RobotsCache(self._get_robots)
+        self.robots = RobotsCache(self._get_robots, user_agent=user_agent, store=robots_store)
         self.requests_made = 0
+        self.blocked: dict[str, str] = dict.fromkeys(blocked_hosts, "blocked_before")
+        self.outcomes: dict[str, HostOutcome] = {}
+
+    def block(self, url: str, reason: str) -> BlockedError:
+        """Stop using the host of ``url``. Returns the error to raise."""
+        host = (urlsplit(url).hostname or "").lower()
+        self.blocked[host] = reason
+        log.warning("domain blocked", extra={"reason": reason, "host": host, "url": url})
+        return BlockedError(url, reason)
+
+    def is_blocklisted(self, url: str) -> bool:
+        return self._blocklist.is_blocked(url)
+
+    def _outcome(self, host: str) -> HostOutcome:
+        return self.outcomes.setdefault(host.lower(), HostOutcome())
+
+    async def check(self, url: str) -> RobotsPolicy:
+        """Raise ``SkippedError`` unless ``url`` may be fetched."""
+        host = (urlsplit(url).hostname or "").lower()
+        reason = None
+        if self._blocklist.is_blocked(host):
+            reason = "blocklist"
+        elif host in self.blocked:
+            reason = "domain_blocked"
+        else:
+            policy = await self.robots.policy_for(url)
+            if policy.allowed(self._ua, url):
+                return policy
+            reason = "robots_disallow"
+        log.info("skip", extra={"reason": reason, "url": url})
+        raise SkippedError(url, reason)
+
+    async def take_turn(self, url: str) -> None:
+        """Check that ``url`` may be requested and wait for its host's next slot. For requests made
+        by someone else, i.e. the browser."""
+        policy = await self.check(url)
+        host = urlsplit(url).hostname or ""
+        await self._limiter.acquire(host, crawl_delay=policy.crawl_delay(self._ua))
+        self.requests_made += 1
 
     async def _get_robots(self, url: str) -> httpx.Response:
         """GET a robots.txt. Redirects (RFC 9309 allows five) are followed by hand so every hop
@@ -118,14 +175,7 @@ class Fetcher:
 
     async def _get_one(self, url: str, headers: dict[str, str] | None) -> httpx.Response:
         host = urlsplit(url).hostname or ""
-        if self._blocklist.is_blocked(host):
-            log.info("skip", extra={"reason": "blocklist", "url": url})
-            raise SkippedError(url, "blocklist")
-        policy = await self.robots.policy_for(url)
-        if not policy.allowed(self._ua, url):
-            log.info("skip", extra={"reason": "robots_disallow", "url": url})
-            raise SkippedError(url, "robots_disallow")
-        crawl_delay = policy.crawl_delay(self._ua)
+        crawl_delay = (await self.check(url)).crawl_delay(self._ua)
 
         request_headers = {"User-Agent": self._ua, **(headers or {})}
         for attempt in range(self._max_retries + 1):
@@ -134,10 +184,17 @@ class Fetcher:
             retry_after: float | None = None
             try:
                 resp = await self._client.get(url, headers=request_headers)
-            except httpx.TransportError as exc:
+            except (httpx.TransportError, httpx.DecodingError) as exc:
                 reason, status = f"network_error:{type(exc).__name__}", None
             else:
+                if (challenge := detect_challenge(resp)) is not None:
+                    raise self.block(url, challenge)
                 if resp.status_code not in RETRY_STATUSES:
+                    outcome = self._outcome(host)
+                    if resp.status_code == httpx.codes.FORBIDDEN:
+                        outcome.refused += 1
+                    else:
+                        outcome.answered += 1
                     return resp
                 reason, status = "http_retryable", resp.status_code
                 retry_after = parse_retry_after(resp.headers.get("retry-after"))
@@ -165,6 +222,10 @@ class Fetcher:
                 },
             )
             await self._sleep(delay)
+        if status is None:
+            self._outcome(host).unreachable += 1
+        else:
+            self._outcome(host).refused += 1
         raise FetchError(url, "retries_exhausted", status)
 
     def _backoff(self, attempt: int, retry_after: float | None) -> float | None:

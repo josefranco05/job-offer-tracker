@@ -38,6 +38,7 @@ class Signal:
     regions: tuple[str, ...]
     evidence: str
     company_wide: bool = False  # states a policy of the company, not just of this role
+    cities_only: bool = False  # the location field lists cities, no country or region
 
     @property
     def names_home(self) -> bool:
@@ -81,7 +82,8 @@ def assess_location(location: str | None, remote_type: RemoteType) -> Signal | N
         # description decides. "Remote | United States" is a hiring area and counts.
         return None
     confidence = 0.95 if remote_type == "remote" else 0.9
-    return Signal("location", "ineligible", confidence, regions, text)
+    cities_only = all(_is_city(s) or _looks_like_city(s) for s, _ in found)
+    return Signal("location", "ineligible", confidence, regions, text, cities_only=cities_only)
 
 
 def _assess_office(text: str, found: list[AreaVerdict], regions: tuple[str, ...]) -> Signal | None:
@@ -118,6 +120,12 @@ def _is_city(segment: str) -> bool:
     return any(p.kind == "city" for p in find_places(segment, field=True))
 
 
+def _looks_like_city(segment: str) -> bool:
+    """A town that isn't in our tables: "Rosario, Santa Fe, Argentina"."""
+    first, comma, _ = segment.partition(",")
+    return bool(comma and not _REMOTE_WORD.search(fold(segment)) and not find_places(first))
+
+
 def _is_home_city(segment: str) -> bool:
     return any(p.kind == "city" and p.code == HOME for p in find_places(segment, field=True))
 
@@ -146,7 +154,7 @@ _SENTENCE_END = re.compile(r"(?<!\b[A-Za-z]\.[A-Za-z])[.!?](?=\s)|\n")
 _FILLER = re.compile(
     r"^(?:[\s,;:()/&+.'\"*\-\u2013\u2014]|\b(?:the|a|an|and|or|y|o|e|in|of|from|to|within|across|"
     r"throughout|for|on|one|any|anywhere|either|both|following|these|our|near|around|legally|"
-    r"countries|country|locations?|regions?|areas?|states?|cities|city|time|fully|100|only|"
+    r"some|certain|select|central|countries|country|locations?|regions?|areas?|states?|cities|city|time|fully|100|only|"
     r"based|located|currently|permanently|remote|remotely|eligible|"
     r"excluding|except|excepto|salvo|outside|other|than|not|"
     r"en|de|del|desde|el|la|los|las|un|una|cualquier|pais|paises|siguientes|uno|"
@@ -229,6 +237,7 @@ _ROLE_SCOPE = re.compile(r"\b(?:this|the) (?:role|position|job|opening)\b|\best[
 _IGNORE = re.compile(
     r"\b(?:salary|salaries|pay range|base pay|compensation|wage|benefits?|401|privacy|ordinance|"
     r"fair chance|pursuant|equal opportunity|e-verify|disclosure)\b"
+    r"|^\W*(?:headquarters|headquartered|hq|sede)\b"  # where the company is, not who can apply
     r"|^\W*(?:if you|if hired|if located|for (?:\S+ ){0,4}(?:applicants|candidates|residents|"
     r"employees|roles|hires|positions)\b|(?:applicants|candidates|residents) (?:in|of) )"
 )
@@ -237,6 +246,14 @@ _PERK = re.compile(
     r"\b(?:\d+|one|two|three|four|six|eight|several|few)\W{0,3}(?:business |working )?"
     r"(?:weeks?|days?|months?|semanas?|dias?|meses)\b|\bper year\b|\bperks?\b"
 )
+# "Share files securely from anywhere" is about the product. In a long sentence, "anywhere" and
+# "worldwide" count only next to a word about work.
+_WORK_CONTEXT = re.compile(
+    r"\b(?:work|working|job|role|position|remote|remotely|hir(?:e|es|ing)|recruit\w*|candidates?|"
+    r"applicants?|appl(?:y|ications?)|live|living|based|located?|location|employees?|"
+    r"team members?|teammates|join us|trabaj\w+|puesto|remot[oa]|viv\w+|contrat\w+|postul\w+)\b"
+)
+_SHORT_SENTENCE = 60
 _OFFICE = re.compile(r"\b(?:on-?\s?site|in-person|in[- ](?:the |our )?(?:\w+ )?office|hybrid)\b")
 _OFFICE_DAYS = re.compile(
     r"\b(?:\d|one|two|three|four|five)\+? days?\b.{0,20}\b(?:week|office|on-?site)\b"
@@ -406,7 +423,8 @@ def _place_rules(s: _Sentence) -> list[Signal]:
 def _scan_sentence(raw: str) -> list[Signal]:
     folded = fold(raw)
     places = find_places(raw)
-    if _PERK.search(folded):
+    off_topic = len(folded) > _SHORT_SENTENCE and not _WORK_CONTEXT.search(folded)
+    if off_topic or _PERK.search(folded):
         places = [p for p in places if p.code != "WORLDWIDE"]
     sentence = _Sentence(raw, folded, places)
     ignored = _IGNORE.search(folded) is not None

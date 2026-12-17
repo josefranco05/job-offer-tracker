@@ -1,0 +1,13 @@
+{"updatedAt": 1766000000, "offset": 0, "limit": 20, "totalCount": 2, "jobs": [
+  {"title": "Senior Python Engineer", "excerpt": "Build APIs", "companyName": "Acme", "companySlug": "acme",
+   "employmentType": "Full Time", "minSalary": 90000, "maxSalary": 120000, "currency": "USD", "salaryPeriod": "yearly",
+   "seniority": ["Senior"], "locationRestrictions": ["Argentina", "Colombia"], "timezoneRestrictions": [-5, -3],
+   "description": "<p>Build <b>APIs</b>.</p><ul><li>Python</li></ul>", "pubDate": 1765900000,
+   "applicationLink": "https://himalayas.app/companies/acme/jobs/senior-python-engineer?ref=api",
+   "guid": "https://himalayas.app/companies/acme/jobs/senior-python-engineer"},
+  {"title": "Data Engineer", "companyName": "Globex", "employmentType": "Contractor", "minSalary": null, "maxSalary": null,
+   "currency": null, "salaryPeriod": null, "locationRestrictions": [], "description": "<p>Pipelines.</p>", "pubDate": 1765800000,
+   "applicationLink": "https://himalayas.app/companies/globex/jobs/data-engineer",
+   "guid": "https://himalayas.app/companies/globex/jobs/data-engineer"},
+  {"title": "Broken record without a company"}
+]}

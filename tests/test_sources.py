@@ -62,7 +62,7 @@ async def test_greenhouse_board(client: httpx.AsyncClient, router: respx.MockRou
     assert "- Design and build Python services" in backend.description_text
     assert "What you'll do" in backend.description_text
     assert backend.salary == Salary(min=6000, max=8000, currency="USD", period="month")
-    assert backend.eligibility.verdict == "unknown"  # decided in milestone 3
+    assert backend.eligibility.verdict == "unknown"  # the classifier decides
     assert backend.first_seen == backend.last_seen == NOW
 
     # Embedded board on the company site: gh_jid kept, tracking dropped, domain inferred.

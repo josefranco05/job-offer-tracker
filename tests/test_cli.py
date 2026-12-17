@@ -7,11 +7,13 @@ from pathlib import Path
 
 import pytest
 import respx
+from alembic import command
+from alembic.config import Config
 from fakes import load_fixture
 from typer.testing import CliRunner
 
 from finder import cli
-from finder.cli import EXIT_FAILURE, EXIT_NOT_IMPLEMENTED, app
+from finder.cli import EXIT_FAILURE, app
 from finder.models.database import create_engine
 from finder.seeds import load_seeds
 
@@ -29,22 +31,18 @@ def config_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 def test_help_lists_all_commands() -> None:
     result = runner.invoke(app, ["--help"])
     assert result.exit_code == 0
-    for cmd in ("poll-ats", "crawl", "seed", "show", "stats", "explain"):
+    for cmd in (
+        "run",
+        "poll-feeds",
+        "discover-boards",
+        "poll-ats",
+        "crawl",
+        "seed",
+        "show",
+        "stats",
+        "explain",
+    ):
         assert cmd in result.output
-
-
-@pytest.mark.parametrize(
-    "args",
-    [
-        ["crawl", "--domain", "example.com", "--max-pages", "5", "--max-depth", "1"],
-        ["stats"],
-        ["explain", "abc123"],
-    ],
-)
-def test_stubs_exit_not_implemented(args: list[str]) -> None:
-    result = runner.invoke(app, args)
-    assert result.exit_code == EXIT_NOT_IMPLEMENTED, result.output
-    assert "not implemented yet" in result.output
 
 
 @pytest.mark.parametrize(
@@ -85,10 +83,23 @@ def test_seed_add_refuses_blocklisted_domain(config_dir: Path) -> None:
     assert load_seeds(config_dir / "seeds.yaml").domains == []
 
 
-def test_poll_ats_without_boards_fails_clearly(config_dir: Path) -> None:
+@pytest.mark.db
+def test_poll_ats_without_boards_fails_clearly(
+    config_dir: Path, migrated_database_url: str
+) -> None:
     result = runner.invoke(app, ["poll-ats"])
     assert result.exit_code == EXIT_FAILURE
     assert "No ATS boards" in result.output
+
+
+@pytest.mark.db
+def test_unmigrated_database_is_explained(
+    config_dir: Path, migrated_database_url: str, alembic_config: Config
+) -> None:
+    command.downgrade(alembic_config, "0003")
+    result = runner.invoke(app, ["poll-ats"])
+    assert result.exit_code == EXIT_FAILURE
+    assert "alembic upgrade head" in result.output
 
 
 def test_show_reports_unreachable_database(

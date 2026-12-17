@@ -41,7 +41,7 @@ class CompanyMemory:
 
 @dataclass(frozen=True)
 class StructuredLocation:
-    """JSON-LD ``JobPosting`` location data (filled by the extractor in milestone 5)."""
+    """Location data of a schema.org ``JobPosting`` (``finder/extract/jsonld.py``)."""
 
     telecommute: bool  # jobLocationType == "TELECOMMUTE"
     applicant_locations: tuple[str, ...] = ()  # applicantLocationRequirements names
@@ -116,6 +116,17 @@ def _contradiction(a: Assessment, positive: list[Signal], negative: list[Signal]
     return next((s for s in positive if s.names_home), None)
 
 
+def _overrules(conflict: Signal, location: Signal, positive: list[Signal]) -> bool:
+    """DECISION: a bare "worldwide" location loses to an explicit limit in the posting ("must be
+    located in the US"). Job sites fill it in by default, so it's the weaker of the two."""
+    return (
+        location.regions == ("WORLDWIDE",)
+        and conflict.verdict == "ineligible"
+        and conflict.confidence >= MEMORY_CONFIDENCE
+        and not any(s.names_home for s in positive)
+    )
+
+
 def decide(a: Assessment, memory: CompanyMemory) -> Decision:
     positive, negative = list(a.text.positive), list(a.text.negative)
     if a.title is not None:
@@ -128,6 +139,12 @@ def decide(a: Assessment, memory: CompanyMemory) -> Decision:
             conflict = _contradiction(a, positive, negative)
         if conflict is None:  # includes "office in Colombia": nothing left to ask
             return Decision(_eligibility(a.location, a.location_method))
+        if _overrules(conflict, a.location, positive):
+            return Decision(_eligibility(conflict, "rules"))
+        if a.title is not None and a.title.names_home and a.location.cities_only and not negative:
+            # DECISION: "Data Engineer - Remote, Latin America" in "Rosario, Argentina" is one role
+            # advertised city by city; the title says who can apply.
+            return Decision(_eligibility(a.title, "rules"))
 
     # 2. Company memory.
     if memory.status == "confirmed_no":
@@ -330,16 +347,27 @@ async def classify_offers(
     memory: CompanyMemory | None = None,
     llm: LLMProvider | None = None,
     known: Mapping[str, Eligibility] | None = None,
+    learn: bool = True,
+    structured: Mapping[str, StructuredLocation] | None = None,
 ) -> tuple[list[Offer], CompanyMemory]:
     """Classify one company's offers. Returns them with eligibility set, plus updated memory.
 
+    With ``learn=False`` the offers may belong to different companies: one posting's evidence isn't
+    applied to the others.
+
+    ``structured`` maps ``canonical_url`` to the schema.org location of crawled postings.
+
     ``known`` maps ``content_hash`` to a stored LLM verdict, reused instead of asking again.
     """
-    known = known or {}
+    known, structured = known or {}, structured or {}
     # In a thread: on a board with thousands of postings this is seconds of regex work, which
     # would stall other boards' requests.
-    assessments = await asyncio.to_thread(lambda: [assess(o) for o in offers])
-    learned = learn_company(assessments, memory or CompanyMemory())
+    assessments = await asyncio.to_thread(
+        lambda: [assess(o, structured.get(o.canonical_url)) for o in offers]
+    )
+    learned = memory or CompanyMemory()
+    if learn:
+        learned = learn_company(assessments, learned)
 
     async def one(offer: Offer, assessment: Assessment) -> Offer:
         decision = decide(assessment, learned)

@@ -18,7 +18,15 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from finder.models import database as db
 from finder.models.offer import ExtractionMethod, Offer, RemoteType, SourceType, Verdict
 
-EXPECTED_TABLES = {"offers", "frontier_urls", "domains", "companies", "crawl_runs", "llm_calls"}
+EXPECTED_TABLES = {
+    "offers",
+    "frontier_urls",
+    "domains",
+    "companies",
+    "ats_boards",
+    "crawl_runs",
+    "llm_calls",
+}
 
 
 def _check_sql(table: str, name: str) -> str:

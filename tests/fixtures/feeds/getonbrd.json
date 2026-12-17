@@ -1,0 +1,27 @@
+{"data": [
+  {"id": "senior-backend-acme", "type": "job", "attributes": {
+    "title": "Senior Backend Engineer", "description_headline": "Requisitos", "description": "<p>Python y PostgreSQL.</p>",
+    "projects": "<p>Somos Acme &amp; asociados.</p>", "functions_headline": "Funciones", "functions": "<ul><li>Diseñar APIs</li></ul>",
+    "benefits": "", "desirable": null, "remote": true, "remote_modality": "fully_remote", "countries": ["Remote"],
+    "min_salary": 4000, "max_salary": 5000, "published_at": 1765900000,
+    "company": {"data": {"id": 1, "type": "company", "attributes": {"name": "Acme"}}},
+    "modality": {"data": {"id": 1, "type": "modality", "attributes": {"name": "Full time"}}},
+    "location_cities": {"data": []}, "location_tenants": {"data": []}, "location_regions": {"data": []}},
+   "links": {"public_url": "https://www.getonbrd.com/jobs/programming/senior-backend-acme"}},
+  {"id": "data-engineer-globex", "type": "job", "attributes": {
+    "title": "Data Engineer", "description": "<p>ETL.</p>", "remote": true, "remote_modality": "remote_local", "countries": ["Remote"],
+    "min_salary": null, "max_salary": null, "published_at": 1765800000,
+    "company": {"data": {"id": 2, "type": "company", "attributes": {"name": "Globex"}}},
+    "modality": {"data": null}, "location_cities": {"data": []},
+    "location_tenants": {"data": [{"id": 1, "type": "tenant", "attributes": {"name": "Chile"}}, {"id": 2, "type": "tenant", "attributes": {"name": "Colombia"}}]},
+    "location_regions": {"data": []}},
+   "links": {"public_url": "https://www.getonbrd.com/jobs/data/data-engineer-globex"}},
+  {"id": "devops-initech", "type": "job", "attributes": {
+    "title": "DevOps Engineer", "description": "<p>AWS.</p>", "remote": false, "remote_modality": "hybrid", "countries": ["Chile"],
+    "min_salary": null, "max_salary": null, "published_at": 1765700000,
+    "company": {"data": {"id": 3, "type": "company", "attributes": {"name": "Initech"}}},
+    "modality": {"data": {"id": 1, "type": "modality", "attributes": {"name": "Full time"}}},
+    "location_cities": {"data": [{"id": 1, "type": "city", "attributes": {"name": "Santiago"}}]},
+    "location_tenants": {"data": []}, "location_regions": {"data": []}},
+   "links": {"public_url": "https://www.getonbrd.com/jobs/sysadmin/devops-initech"}}
+], "meta": {"page": 1, "per_page": 100, "total_pages": 1}}

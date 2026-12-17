@@ -1,0 +1,8 @@
+{"apiVersion": "2", "jobCount": 2, "jobs": [
+  {"id": 1, "url": "https://jobicy.com/jobs/1-platform-engineer", "jobTitle": "Platform Engineer &amp; SRE", "companyName": "Acme",
+   "jobIndustry": ["DevOps"], "jobType": ["Full-Time"], "jobGeo": "LATAM,  Canada,  USA", "jobLevel": "Senior",
+   "jobDescription": "<p>Kubernetes.</p>", "pubDate": "2026-12-14T10:00:00+00:00",
+   "salaryMin": 140000, "salaryMax": 180000, "salaryCurrency": "USD", "salaryPeriod": "yearly"},
+  {"id": 2, "url": "https://jobicy.com/jobs/2-data-engineer", "jobTitle": "Data Engineer", "companyName": "Globex",
+   "jobType": ["Contract"], "jobGeo": "Anywhere", "jobDescription": "<p>Spark.</p>", "pubDate": "2026-12-13T10:00:00+00:00"}
+]}

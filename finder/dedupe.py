@@ -3,8 +3,8 @@
 - ``offer_id``: stable hash of the canonical URL.
 - ``fingerprint``: secondary key over ``(company_domain or normalized company, title_normalized,
   remote_type, regions)``, so the same job reached through different URLs collapses into one.
-- ``merge``: keeps the richest record, preferring ``ats`` over ``jsonld`` over ``microdata`` over
-  ``llm`` data.
+- ``merge``: keeps the richest record, preferring ``ats`` over ``jsonld`` over ``feed`` over
+  ``microdata`` over ``llm`` data.
 """
 
 from __future__ import annotations
@@ -17,7 +17,8 @@ from finder.models.offer import Eligibility, Offer
 from finder.normalize import clean_whitespace, normalize_company
 
 # Lower is better.
-METHOD_RANK = {"ats": 0, "jsonld": 1, "microdata": 2, "llm": 3}
+# Feeds are structured but second-hand, so the company's own page (JSON-LD) beats them.
+METHOD_RANK = {"ats": 0, "jsonld": 1, "feed": 2, "microdata": 3, "llm": 4}
 
 # Fields never filled from the secondary record: identity and lifecycle are handled explicitly.
 _IDENTITY_FIELDS = frozenset({"id", "canonical_url", "first_seen", "last_seen", "status"})
@@ -104,8 +105,42 @@ def merge(a: Offer, b: Offer) -> Offer:
     return primary.model_copy(update=update)
 
 
+_VERDICT_RANK = {"eligible": 0, "unknown": 1, "ineligible": 2}
+
+
+def collapse_clones(offers: Iterable[Offer]) -> list[Offer]:
+    """One record per role that a company posts once per city or country.
+
+    DECISION: same company, title and description text means the same role, and the copy that
+    counts is the one the owner can apply to. The rest would only be noise. Undecided copies are
+    all kept while none is eligible: their places may differ in what matters. Ties are broken by
+    URL, so every run keeps the same copy.
+    """
+    groups: dict[tuple[str, str, str], list[Offer]] = {}
+    for offer in offers:
+        company = offer.company_domain or normalize_company(offer.company)
+        key = (company, offer.title_normalized, offer.description_text)
+        groups.setdefault(key, []).append(offer)
+    out: list[Offer] = []
+    for copies in groups.values():
+        best = min(
+            copies,
+            key=lambda o: (
+                _VERDICT_RANK[o.eligibility.verdict],
+                -o.eligibility.confidence,
+                o.canonical_url,
+            ),
+        )
+        undecided = best.eligibility.verdict == "unknown"
+        out += [o for o in copies if o.eligibility.verdict == "unknown"] if undecided else [best]
+    return out
+
+
 def dedupe_batch(offers: Iterable[Offer]) -> list[Offer]:
-    """Collapse duplicates within one batch, by canonical URL, then by fingerprint."""
+    """Collapse duplicates within one batch, by canonical URL, then by fingerprint.
+
+    What is left of a role posted once per place is collapsed too.
+    """
     by_url: dict[str, Offer] = {}
     for offer in offers:
         existing = by_url.get(offer.canonical_url)
@@ -115,4 +150,4 @@ def dedupe_batch(offers: Iterable[Offer]) -> list[Offer]:
         fp = fingerprint(offer)
         existing = by_fp.get(fp)
         by_fp[fp] = merge(existing, offer) if existing else offer
-    return list(by_fp.values())
+    return collapse_clones(by_fp.values())

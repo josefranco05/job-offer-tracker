@@ -1,0 +1,82 @@
+# Which job titles are worth keeping. Checked against the title only, ignoring case and accents.
+# - A space also matches a hyphen or nothing: "back end" covers "back-end" and "backend".
+# - "*" matches any word ending: "ingenier*" covers "ingeniero" and "ingeniera".
+# - exclude wins over include. An empty include list accepts everything not excluded.
+# Feed offers that don't match are not stored; `finder show` hides the rest (see --any-role).
+include:
+  - python
+  - back end
+  - full stack
+  - software engineer*
+  - software developer*
+  - software architect*
+  - software & systems engineer*
+  - go engineer*
+  - go developer*
+  - golang
+  - node engineer*
+  - node developer*
+  - node.js
+  - java engineer*
+  - java developer*
+  - integration* engineer*
+  - api engineer*
+  - data engineer*
+  - data platform
+  - data infrastructure
+  - data architect*
+  - analytics engineer*
+  - platform engineer*
+  - infrastructure engineer*
+  - cloud engineer*
+  - cloud architect*
+  - devops
+  - devsecops
+  - cloud native
+  - sre
+  - site reliability
+  - mlops
+  - ml engineer*
+  - machine learning engineer*
+  - ai engineer*
+  - founding engineer*
+  - technical lead
+  - tech lead
+  - desarrollador*
+  - programador*
+  - ingenier* de software
+  - ingenier* de datos
+  - ingenier* de plataforma
+  - ingenier* cloud
+  - arquitect* de software
+  - arquitect* de datos
+  - lider tecnico
+exclude:
+  - front end
+  - ios
+  - android
+  - mobile developer*
+  - mobile engineer*
+  - react native
+  - manager
+  - director
+  - sales
+  - support engineer*
+  - technical support
+  - customer success
+  - recruiter
+  - qa
+  - salesforce
+  - sap
+  - wordpress
+  - shopify
+  - hardware
+  - embedded
+  - firmware
+  - intern
+  - internship
+  - junior
+  - jr
+  - trainee
+  - practicante
+  - pasante

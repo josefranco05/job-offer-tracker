@@ -1,0 +1,63 @@
+# Remote-job feeds polled by `finder poll-feeds`. They cover many companies, so you don't need to
+# know any in advance. Set `enabled: false` to skip one. Once or twice a day is enough: most feeds
+# are cached for an hour or more.
+#
+# Not included: Remotive. It has an API, but its robots.txt disallows /api/.
+
+# Only search results open to `country`. Each query returns its 20 newest jobs, twice: those that
+# name the country, and those including worldwide ones. More narrow queries = more coverage.
+himalayas:
+  enabled: true
+  country: CO
+  queries:
+    - python
+    - backend engineer
+    - senior backend
+    - software engineer
+    - senior software engineer
+    - full stack engineer
+    - data engineer
+    - senior data engineer
+    - data platform
+    - analytics engineer
+    - platform engineer
+    - infrastructure engineer
+    - devops
+    - site reliability engineer
+    - machine learning engineer
+    - ai engineer
+
+# LATAM-focused. Categories: https://www.getonbrd.com/api/v0/categories
+getonbrd:
+  enabled: true
+  categories:
+    - programming
+    - data-science-analytics
+    - machine-learning-ai
+    - sysadmin-devops-qa
+  max_pages: 5
+
+# RSS categories: https://weworkremotely.com/remote-job-rss-feed
+weworkremotely:
+  enabled: true
+  categories:
+    - remote-programming-jobs
+    - remote-back-end-programming-jobs
+    - remote-full-stack-programming-jobs
+    - remote-devops-sysadmin-jobs
+
+# geo: latam also returns jobs open to anywhere.
+jobicy:
+  enabled: true
+  searches:
+    - {industry: engineering, geo: latam}
+    - {industry: data-science, geo: latam}
+    - {industry: admin, geo: latam}  # DevOps & sysadmin
+
+# The ~100 newest jobs of every kind.
+remoteok:
+  enabled: true
+
+# The latest monthly "Ask HN: Who is hiring?" thread.
+hackernews:
+  enabled: true

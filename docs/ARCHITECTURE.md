@@ -14,127 +14,87 @@ doubt, choose the option that yields fewer, more eligible offers.
 
 ## 1. Status at a glance
 
-| Milestone | Scope | State |
-|---|---|---|
-| 1. Skeleton | uv project, Postgres in Docker, config, DB schema, Alembic, CLI stub | ✅ done |
-| 2. ATS adapters | Greenhouse / Lever / Ashby, seeds, `poll-ats`, normalize, dedupe, store | ✅ done |
-| 3. Eligibility | structured → company memory → rules → LLM | ✅ done |
-| 4. Crawler core | frontier, discovery, HTML ATS fingerprinting | ⏳ next |
-| 5. Extraction cascade | JSON-LD, microdata, LLM fallback, page classification | planned |
-| 6. Freshness & stats | closing offers, yield stats, `stats`, `explain` | planned |
-| 7. Playwright | JS-rendered pages | planned |
+All nine milestones of [CLAUDE.md](CLAUDE.md) §9 are implemented; [CHANGELOG.md](CHANGELOG.md) says
+what each one added. **`finder run`** does everything that is due, and **`finder show`** lists the
+eligible offers. No company names are needed beforehand: `seeds.yaml` only holds favorites.
 
-What works end to end right now: **`poll-ats` → normalized, classified offers in Postgres →
-`show`** (eligible only; `--all` adds unknown and ineligible ones).
+| Source | What it gives |
+|---|---|
+| Job feeds | Most of the offers at unknown companies, already marked as remote |
+| ATS boards | Complete, structured job lists. Boards are found from feed offers, a public directory of remote companies and career pages |
+| Company sites | Few offers of their own; mainly they reveal which ATS a company uses |
+
+The LLM step is written and tested against a fake, but has not yet run against the real DeepSeek
+API. It stays off until `FINDER_LLM_API_KEY` and `FINDER_LLM_MODEL` are set.
 
 ---
 
 ## 2. Architecture
 
-### 2.1 Components (current code)
+### 2.1 Stages of `finder run`
 
 ```mermaid
 flowchart LR
-    subgraph CLI["finder/cli.py (Typer)"]
-        POLL["poll-ats"]
-        SHOW["show"]
-        SEED["seed add"]
-        STUB["crawl / stats / explain<br/>(not implemented)"]
-    end
-
-    subgraph CFG["config/"]
-        SEEDS[("seeds.yaml")]
-        DOMS[("domains.yaml")]
-        BL[("blocklist.txt")]
-        ENV[(".env / FINDER_*")]
-    end
-
-    subgraph PIPE["finder/pipeline.py"]
-        PA["poll_ats()<br/>concurrent boards,<br/>one transaction per board"]
-    end
-
-    subgraph SRC["finder/sources/"]
-        REG["registry.py<br/>adapter lookup +<br/>URL fingerprinting"]
-        GH["greenhouse.py"]
-        LV["lever.py"]
-        AB["ashby.py"]
-        BASE["base.py<br/>RawPosting → Offer"]
-    end
-
-    subgraph CRAWL["finder/crawl/ (polite HTTP)"]
-        FET["fetcher.py"]
-        BLK["blocklist.py"]
-        ROB["robots.py<br/>per-origin cache + lock"]
-        RL["ratelimit.py<br/>per-host spacing"]
-    end
-
-    NORM["normalize.py<br/>titles, salary, URLs,<br/>remote type, dates"]
-    ELIG["eligibility/<br/>geo, rules, classifier"]
-    LLM["llm/<br/>provider, strict schema,<br/>budget"]
-    DED["dedupe.py<br/>id, fingerprint, merge"]
-    STORE["store.py<br/>upserts + show query"]
-    DB[("PostgreSQL 16<br/>finder/models/database.py")]
-    ATS(["Greenhouse / Lever / Ashby<br/>public board APIs"])
-
-    POLL --> SEEDS
-    SEED --> SEEDS
-    SEED --> REG
-    POLL --> PA
-    PA --> REG --> GH & LV & AB
-    GH & LV & AB --> BASE --> NORM
-    GH & LV & AB --> FET
-    FET --> BLK & ROB & RL
-    FET -->|httpx| ATS
-    BLK --> BL
-    RL --> DOMS
-    PA --> ELIG --> DED --> STORE --> DB
-    ELIG -.->|only if undecided| LLM
-    SHOW --> STORE
-    CLI --> ENV
+    FD["1. feeds<br/>poll_feeds()"] --> DB[("PostgreSQL 16")]
+    DB -->|"ATS links and<br/>company names"| DI["2. discovery<br/>discover_boards()"]
+    DIR(["directory of<br/>remote companies"]) --> DI
+    DI -->|ats_boards, domains| DB
+    DB -->|due sites| CR["3. crawl<br/>crawl_sites()"]
+    CR -->|"offers, and boards<br/>found on career pages"| DB
+    DB -->|due boards| AT["4. ats<br/>poll_ats()"] --> DB
+    DB --> FR["5. freshness<br/>refresh()"] --> DB
+    DB --> SH["show / stats / explain"]
 ```
 
-### 2.2 Target pipeline (CLAUDE.md §7)
+Each stage is also a command of its own, and one failing doesn't stop the next. Every request of
+every stage goes through `crawl/fetcher.py`.
 
-Solid boxes exist; dashed ones arrive in later milestones.
+### 2.2 From a page or API record to a stored offer
 
 ```mermaid
 flowchart LR
-    S[seeds] --> D[discovery]:::todo --> F[frontier]:::todo --> FE[fetch]
-    FE --> C[classify]:::todo --> X[extract]
-    X --> N[normalize] --> E[eligibility] --> DD[dedupe] --> ST[store]
-    S -->|ATS boards| X
-    classDef todo stroke-dasharray: 5 5,color:#888
+    API["feed or ATS record"] --> B["build_offer()<br/>normalize"]
+    W["web page"] --> K["classify<br/>posting / listing / other"]
+    K -->|listing| Q["frontier"] --> W
+    K -->|posting| X["JSON-LD → microdata →<br/>page text → LLM"] --> B
+    W -->|embeds an ATS| BO["ats_boards"]
+    B --> RO["role filter<br/>roles.yaml"] --> E["eligibility"] --> D["dedupe"] --> S["store"]
 ```
 
-- **Today**: ATS seeds skip straight to *extract* (the adapter is the extractor), then
-  normalize → eligibility → dedupe → store.
-- **Extraction cascade** (M5): ATS adapter → JSON-LD `JobPosting` → microdata/OpenGraph →
-  LLM, stopping at the first one that yields title + company + description.
-- **Eligibility** runs *before* anything costly downstream and decides
-  `eligible / ineligible / unknown` with evidence.
+- The role filter comes before anything that costs money. Seeded boards and sites skip it, and
+  `show` applies it again.
+- Eligibility decides `eligible / ineligible / unknown` and keeps the evidence.
 
 ### 2.3 Module map
 
 | Path | Responsibility |
 |---|---|
 | `finder/cli.py` | Typer app; commands from CLAUDE.md §8. Heavy imports are lazy. |
+| `finder/runs.py` | Loads `config/`, opens database + fetcher, one function per stage, `finder run`. |
 | `finder/config.py` | `Settings` (pydantic-settings), env vars prefixed `FINDER_`, `.env` support. |
-| `finder/pipeline.py` | Orchestration: `open_fetcher()`, `poll_ats()`, `crawl_runs` bookkeeping. |
-| `finder/sources/` | One adapter per ATS; `base.py` holds the protocol and `build_offer()`. |
-| `finder/crawl/` | Every outbound request: blocklist → robots.txt → rate limit → GET + retries. |
+| `finder/pipeline.py` | `poll_feeds()`, `discover_boards()`, `poll_ats()`, `open_fetcher()`, `crawl_runs` bookkeeping. |
+| `finder/roles.py` | Target-role title filter (`config/roles.yaml`). |
+| `finder/feeds/` | One module per job feed. |
+| `finder/sources/` | One adapter per ATS; `base.py` holds the protocol and `build_offer()`; `registry.py` recognizes ATS URLs and embeds. |
+| `finder/sources/boards.py`, `directory.py` | Finding boards and sites, slug guesses, when to poll each board. |
+| `finder/crawl/fetcher.py` | Every outbound request: blocklist → robots.txt → rate limit → GET + retries. With `blocks.py` (challenges, login walls), `robots.py`, `ratelimit.py`, `state.py` (what is remembered per host). |
+| `finder/crawl/crawler.py` | One site from start to end. With `frontier.py` (URL queue), `discovery.py` (which links matter, sitemaps), `classify.py` (page type), `browser.py` (Playwright). |
+| `finder/extract/` | JSON-LD, microdata, page text and LLM extractors, and the cascade over them. |
+| `finder/freshness.py` | Closes feed offers whose page is gone and anything unseen for 45 days. |
+| `finder/stats.py` | Read-only queries behind `stats` and `explain`. |
 | `finder/normalize.py` | Pure functions: titles/seniority, companies/domains, canonical URLs, remote type, employment type, salary, dates. |
 | `finder/eligibility/geo.py` | Place names → ISO/region codes; does an area include Colombia? |
 | `finder/eligibility/rules.py` | Signals from the location field, title and description (pure). |
 | `finder/eligibility/classifier.py` | Precedence, company memory, LLM prompt, `classify_offers()`. |
 | `finder/llm/` | `LLMProvider` protocol, OpenAI-compatible client, Pydantic → strict schema. |
-| `finder/dedupe.py` | `offer_id`, `fingerprint`, `merge`, `dedupe_batch`. |
+| `finder/dedupe.py` | `offer_id`, `fingerprint`, `merge`, `dedupe_batch`, `collapse_clones` (one job posted once per city). |
 | `finder/store.py` | `ensure_company`, `upsert_offers`, `query_offers`, row ↔ model mapping. |
 | `finder/seeds.py` | Load/validate/write `config/seeds.yaml`. |
 | `finder/models/offer.py` | Pydantic `Offer`, `Eligibility`, `Salary` (CLAUDE.md §6). |
 | `finder/models/database.py` | SQLAlchemy tables, engine and `session_scope()`. |
 | `finder/log.py` | JSON log formatter: `log.info("skip", extra={"reason": ...})`. |
 | `finder/aio.py` | Event-loop factory (selector loop on Windows, required by async psycopg). |
-| `migrations/` | Alembic: `0001` baseline, `0002` index for `show`. |
+| `migrations/` | Alembic: `0001` baseline, `0002` index for `show`, `0003` feeds, `0004` boards, crawl schedule, freshness. |
 
 ---
 
@@ -178,8 +138,10 @@ erDiagram
         numeric salary_max
         string salary_currency "ISO 4217"
         string status "open | closed"
-        int missing_runs "2 means closed (M6)"
-        string extraction_method "ats | jsonld | microdata | llm"
+        string source_key "board or site that lists it"
+        string feed "source to credit"
+        int missing_runs "2 means closed"
+        string extraction_method "ats | jsonld | feed | microdata | llm"
         string eligibility_verdict "eligible | ineligible | unknown"
         float eligibility_confidence
         text_array eligibility_regions
@@ -193,7 +155,7 @@ erDiagram
 
     crawl_runs {
         bigint id PK
-        string kind "poll_ats | crawl"
+        string kind "poll_feeds | discover | crawl | poll_ats | freshness"
         string status "running | completed | failed | aborted"
         jsonb params
         int pages_fetched
@@ -208,7 +170,18 @@ erDiagram
         int consecutive_failed_runs
         text robots_txt
         bool js_required
+        string source "seed | directory; null if not a site to crawl"
+        timestamptz next_crawl_at
         int runs_without_eligible
+    }
+
+    ats_boards {
+        string ats
+        string slug
+        string status "candidate | active | missing"
+        string source "offer_link | feed_company | directory | crawl"
+        int eligible_count
+        timestamptz next_poll_at
     }
 
     frontier_urls {
@@ -236,9 +209,6 @@ erDiagram
     }
 ```
 
-Tables that are **written today**: `offers`, `companies`, `crawl_runs`, `llm_calls`. The schema
-for `domains` and `frontier_urls` exists already and gets used from milestones 4–6.
-
 Notes:
 
 - Enumerations are `TEXT + CHECK` constraints, not Postgres `ENUM`s (adding a value is a simple
@@ -253,7 +223,7 @@ Notes:
 | `id` | First 16 hex chars of `sha256(canonical_url)`. Stable across runs. |
 | `fingerprint` | `sha256(company_domain or normalized company, title_normalized, remote_type, regions)`. When eligibility yields no regions, the normalized `location_raw` stands in. |
 | Match order | 1) same `canonical_url`, 2) same `fingerprint` (prefers an `open` row). |
-| Merge | Primary record = better extraction method (`ats > jsonld > microdata > llm`, newer wins ties). Different sources fill each other's empty fields; a **re-poll** (same URL + same method) fully replaces the old record. Across sources, a known eligibility verdict beats `unknown`; a re-poll takes the new verdict. |
+| Merge | Primary record = better extraction method (`ats > jsonld > feed > microdata > llm`, newer wins ties). Different sources fill each other's empty fields; a **re-poll** (same URL + same method) fully replaces the old record. Across sources, a known eligibility verdict beats `unknown`; a re-poll takes the new verdict. |
 
 ---
 
@@ -308,6 +278,33 @@ sequenceDiagram
   failure is recorded in the report (and `crawl_runs.error`).
 - The CLI exits with code 1 if any board failed.
 
+- Discovered boards that are due are polled too, only for target roles. A guessed board that answers
+  404 becomes `missing`; one without eligible offers is polled less and less often (`poll_delay`).
+- An offer missing from its board twice in a row is closed.
+
+### 4.1b Crawling one site
+
+```mermaid
+flowchart TD
+    P["career page, usual paths,<br/>homepage, sitemap"] --> F["frontier (Postgres)"]
+    F -->|best URL that is due| G["fetch (conditional GET)"]
+    G -->|challenge or login wall| BL["host blocked, stop"]
+    G -->|ATS embedded or redirected to| BO["hand over to poll-ats, stop"]
+    G -->|no data, hardly any text| PW["render with Playwright,<br/>remember js_required"] --> C
+    G --> C{"page type"}
+    C -->|listing| L["queue links that may be<br/>target roles"] --> F
+    C -->|posting| X["extract"]
+    C -->|other| N["follow career links"] --> F
+```
+
+- The frontier survives between runs: a crawl that hits its page cap continues next time. Listings
+  are read daily, postings every 3 days.
+- An offer is closed when its page returns 404/410, its `validThrough` passes, or it is missing from
+  two complete crawls. A crawl with errors closes nothing.
+- Sites without eligible offers are visited after 3, 6, 12… up to 30 days.
+- `crawl` notes the ATS of sites it can't read (`unsupported-ats: workable`), which shows what adapter
+  to write next.
+
 ### 4.2 One polite request (`Fetcher.get`)
 
 ```mermaid
@@ -351,7 +348,11 @@ sequenceDiagram
 
 robots.txt follows RFC 9309: 4xx (or more than 5 redirects) means *allow all*; 5xx or an
 unreachable host means *disallow all* for 10 minutes; a robots.txt that redirects into the
-blocklist means *disallow all*.
+blocklist means *disallow all*. It is kept in `domains`, so later runs don't ask again within 24 h.
+
+A CAPTCHA, a JS/Cloudflare challenge or a login wall blocks the host at once; so do three runs in a
+row in which it only failed. Nothing is requested from a blocked host again. If that was a mistake:
+`UPDATE domains SET status = 'active', consecutive_failed_runs = 0 WHERE domain = '…'`.
 
 ### 4.3 Eligibility decision
 
@@ -411,15 +412,16 @@ cp .env.example .env          # defaults already match docker-compose
 # 4. Schema
 uv run alembic upgrade head
 
-# 5. Seed some boards (ats:slug, a board URL, or a company domain)
-uv run finder seed add greenhouse:gitlab
-uv run finder seed add https://jobs.lever.co/palantir
-uv run finder seed add ashby:ramp
+# 5. Browser for JavaScript pages (optional; FINDER_BROWSER=false turns it off)
+uv run playwright install chromium
 
-# 6. Poll and look
-uv run finder poll-ats
-uv run finder show --all
+# 6. Run and look
+uv run finder run
+uv run finder show
 ```
+
+A run takes about 10 minutes, mostly spent waiting between requests. Run it once a day: it takes only
+what is due, and works through the discovered boards and sites over the first days.
 
 Connect a DB client (pgAdmin, DBeaver, psql) with host `localhost`, port **5433**,
 database/user/password `finder`. The `finder_test` database is wiped by the test suite.
@@ -428,20 +430,28 @@ database/user/password `finder`. The `finder_test` database is wiped by the test
 
 | Command | What it does |
 |---|---|
-| `finder poll-ats` | Poll every board in `seeds.yaml`. |
+| `finder run` | Everything that is due: feeds, discovery, crawl, ATS boards, freshness. |
+| `finder poll-feeds [--feed himalayas]` | Poll the job feeds in `feeds.yaml`. |
+| `finder discover-boards [--ats lever]` | Find ATS boards and company sites. `poll-ats` and `crawl` then check them. |
+| `finder poll-ats` | Poll seeded boards plus discovered ones that are due. |
 | `finder poll-ats --ats lever --slug acme` | Poll one board (seeded or not). |
+| `finder crawl` | Crawl the sites that are due. |
+| `finder crawl --domain acme.com --max-pages 50` | Crawl one site now, due or not, keeping every role. |
 | `finder seed add <target>` | Add `ats:slug`, an ATS board URL, or a domain. Refuses blocklisted domains. |
-| `finder show` | Open, **eligible** offers. |
-| `finder show --all --since 7d --format json --limit 20` | All open offers, posted (or first seen) in the last 7 days, as JSON. |
-| `finder crawl` / `stats` / `explain` | Stubs; exit code 3 ("not implemented yet"). |
+| `finder show` | Open, **eligible** offers with a target-role title. |
+| `finder show --all --any-role --since 7d --format json --limit 20` | Also unknown and ineligible ones, and other titles; posted (or first seen) in the last 7 days, as JSON. |
+| `finder stats` | Yield per source, boards, sites, LLM cost, blocked domains, recent runs. |
+| `finder explain <id>` | Why an offer got its verdict, and how it was extracted. |
 
 ### Configuration
 
 | Where | What |
 |---|---|
-| `.env` / `FINDER_*` env vars | `DATABASE_URL`, `LLM_*` (the LLM step is off until `LLM_API_KEY` and `LLM_MODEL` are set), `CONTACT_EMAIL` (added to the User-Agent), `USER_AGENT`, `LOG_LEVEL`, crawl defaults (`RATE_LIMIT_PER_SECOND`, `MAX_CONCURRENCY`, …). See `.env.example` and `finder/config.py`. |
-| `config/seeds.yaml` | ATS boards (bare slug or `{slug, company, domain}`) and company domains. Lever/Ashby feeds have no company name, so set `company` for nicer records. |
-| `config/domains.yaml` | Per-host overrides; `rate_limit_per_second` is applied today, the rest from M4. |
+| `.env` / `FINDER_*` env vars | `DATABASE_URL`, `LLM_*` (the LLM step is off until `LLM_API_KEY` and `LLM_MODEL` are set), `CONTACT_EMAIL` (added to the User-Agent), `USER_AGENT`, `LOG_LEVEL`, crawl defaults (`RATE_LIMIT_PER_SECOND`, `MAX_CONCURRENCY`, `MAX_BOARDS_PER_RUN`, `MAX_SITES_PER_RUN`, `BROWSER`, …). See `.env.example` and `finder/config.py`. |
+| `config/roles.yaml` | Titles to keep (include / exclude). The first file to tune. |
+| `config/feeds.yaml` | Which feeds to poll, and their searches. |
+| `config/seeds.yaml` | Optional favorites, polled every run and kept whatever the title: ATS boards (bare slug or `{slug, company, domain}`) and company domains. Lever/Ashby feeds have no company name, so set `company` for nicer records. |
+| `config/domains.yaml` | Per-domain overrides: rate, depth, page cap, `js_required`. |
 | `config/blocklist.txt` | One domain per line; subdomains are blocked too. |
 
 Logs are JSON lines on stderr; every skip, retry and failure carries a `reason`.
@@ -473,4 +483,6 @@ uv run mypy                   # strict on finder/
   / `aio.loop_factory` (CLI, Alembic and tests already do).
 - **Pylance vs mypy**: for errors only Pylance reports, use
   `# pyright: ignore[<rule>]`; a bare `# type: ignore` fails strict mypy as "unused".
-- **Offers polled before milestone 3** stay `unknown` until the next `poll-ats`.
+- **The schema is out of date** after an update: run `uv run alembic upgrade head`.
+- **Playwright runs on its own thread** (`crawl/browser.py`): it needs subprocesses, which the selector
+  loop doesn't support on Windows.

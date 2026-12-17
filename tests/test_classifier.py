@@ -11,10 +11,12 @@ from finder.eligibility.classifier import (
     SYSTEM_PROMPT,
     CompanyMemory,
     EligibilityAnswer,
+    assess,
     build_prompt,
     check_answer,
     classify_offers,
     content_hash,
+    decide,
 )
 from finder.llm.base import LLMDisabledError, LLMInvalidOutputError
 from finder.models.offer import Eligibility, Verdict
@@ -124,3 +126,33 @@ async def test_memory_learned_in_the_batch_applies_to_the_batch() -> None:
     classified, memory = await classify_offers(offers, memory=CompanyMemory())
     assert memory == CompanyMemory("confirmed_yes", "Remote - Colombia")
     assert [o.eligibility.verdict for o in classified] == ["eligible", "eligible"]
+
+
+@pytest.mark.parametrize(
+    ("location", "text", "verdict"),
+    [
+        # An explicit limit beats a bare "worldwide", which job sites fill in by default.
+        ("Worldwide", "Candidates must be located in the United States.", "ineligible"),
+        ("Worldwide", "Headquarters: Minneapolis, United States", "eligible"),
+        # Colombia named: a real contradiction, left for the LLM.
+        ("Worldwide", "We hire in Colombia. You must be based in the US.", "unknown"),
+        # A region that names LATAM isn't a default either.
+        ("LATAM", "Candidates must be located in the United States.", "unknown"),
+    ],
+)
+def test_worldwide_location_against_explicit_limits(location: str, text: str, verdict: str) -> None:
+    offer = make_offer(location_raw=location, description_text=text)
+    assert decide(assess(offer), CompanyMemory()).eligibility.verdict == verdict
+
+
+@pytest.mark.parametrize(
+    ("title", "location", "verdict"),
+    [
+        ("DevOps Engineer - Remote, Latin America", "Rosario, Santa Fe, Argentina", "eligible"),
+        ("DevOps Engineer - Remote, Latin America", "Argentina", "unknown"),
+        ("DevOps Engineer", "Buenos Aires, Argentina", "ineligible"),
+    ],
+)
+def test_role_advertised_city_by_city(title: str, location: str, verdict: str) -> None:
+    offer = make_offer(title=title, location_raw=location)
+    assert decide(assess(offer), CompanyMemory()).eligibility.verdict == verdict

@@ -54,6 +54,16 @@ class Settings(BaseSettings):
     block_after_failed_runs: int = Field(default=3, ge=1)
     deprioritize_after_runs: int = Field(default=5, ge=1)
 
+    # Company sites crawled per run, and the page cap for those from the directory. A few pages are
+    # enough to find the careers page and its ATS; favorites get max_pages_per_domain.
+    max_sites_per_run: int = Field(default=60, ge=0)
+    directory_max_pages: int = Field(default=40, ge=1)
+    # Render pages that need JavaScript (requires `playwright install chromium`).
+    browser: bool = True
+
+    # Discovered ATS boards polled per run. Each ATS gets 1 request/second, so 900 take ~5 minutes.
+    max_boards_per_run: int = Field(default=900, ge=0)
+
     config_dir: Path = PROJECT_ROOT / "config"
     log_level: str = "INFO"
 

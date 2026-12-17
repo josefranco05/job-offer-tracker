@@ -13,7 +13,7 @@ from pydantic import ValidationError
 
 from finder.crawl.fetcher import Fetcher, FetchError
 from finder.dedupe import offer_id
-from finder.models.offer import Eligibility, Offer, Salary
+from finder.models.offer import Eligibility, ExtractionMethod, Offer, Salary, SourceType
 from finder.normalize import (
     canonicalize_url,
     clean_whitespace,
@@ -26,6 +26,8 @@ from finder.normalize import (
 )
 
 log = logging.getLogger(__name__)
+
+Clock = Callable[[], datetime]
 
 # DECISION: ATS adapters don't decide eligibility; that's the eligibility stage (§7.6), which
 # reads the structured location/remote fields kept on the offer. Until it runs, every offer is
@@ -84,7 +86,17 @@ class RawPosting:
     company_domain: str | None = None
 
 
-def build_offer(raw: RawPosting, *, ats: str, now: datetime) -> Offer:
+def build_offer(
+    raw: RawPosting,
+    *,
+    now: datetime,
+    ats: str | None = None,
+    feed: str | None = None,
+    crawl_method: ExtractionMethod | None = None,
+) -> Offer:
+    """Normalize a posting from an ATS board (``ats``), a job feed (``feed``) or a crawled page
+    (``crawl_method``: how it was extracted)."""
+    source_type: SourceType = "crawl" if crawl_method else "feed" if feed else "ats_api"
     canonical = canonicalize_url(raw.url)
     title = clean_whitespace(raw.title)
     title_normalized, seniority = normalize_title(title)
@@ -95,10 +107,19 @@ def build_offer(raw: RawPosting, *, ats: str, now: datetime) -> Offer:
         source_url=raw.url,
         canonical_url=canonical,
         apply_url=raw.apply_url,
-        source_type="ats_api",
+        source_type=source_type,
         ats=ats,
+        feed=feed,
         company=clean_whitespace(raw.company),
-        company_domain=raw.company_domain or company_domain_from_url(raw.url),
+        # DECISION: feed offers have no company domain, not even when the feed gives one. The dedupe
+        # fingerprint prefers the domain over the name, so a job listed on two feeds would only
+        # collapse if both gave it.
+        # A crawled page may be a job board, so there only the extractor knows the company's domain.
+        company_domain=raw.company_domain
+        if source_type == "crawl"
+        else None
+        if feed
+        else raw.company_domain or company_domain_from_url(raw.url),
         title=title,
         title_normalized=title_normalized,
         seniority=seniority,
@@ -112,7 +133,7 @@ def build_offer(raw: RawPosting, *, ats: str, now: datetime) -> Offer:
         first_seen=now,
         last_seen=now,
         status="open",
-        extraction_method="ats",
+        extraction_method=crawl_method or ("feed" if feed else "ats"),
         eligibility=UNCLASSIFIED,
     )
 
@@ -124,27 +145,32 @@ def company_label(context: BoardContext) -> str:
     return context.slug.replace("-", " ").replace("_", " ").title()
 
 
-class BaseAtsAdapter:
-    """Shared plumbing: fetch JSON through the polite fetcher, map records, skip bad ones."""
+class BaseSource:
+    """Shared plumbing: fetch through the polite fetcher, map records, skip bad ones.
+
+    ``slug`` identifies the board in logs and errors; feeds have none and pass "".
+    """
 
     name: ClassVar[str]
 
-    def __init__(self, fetcher: Fetcher, *, clock: Callable[[], datetime] | None = None) -> None:
+    def __init__(self, fetcher: Fetcher, *, clock: Clock | None = None) -> None:
         self._fetcher = fetcher
         self._clock = clock or (lambda: datetime.now(UTC))
 
-    async def fetch_offers(self, slug: str, *, context: BoardContext | None = None) -> list[Offer]:
+    def _build(self, raw: RawPosting, now: datetime) -> Offer:
         raise NotImplementedError
 
-    async def _get_json(self, slug: str, url: str) -> Any:
+    async def _get(self, slug: str, url: str, *, accept: str) -> httpx.Response:
         try:
-            resp = await self._fetcher.get(url, headers={"Accept": "application/json"})
+            resp = await self._fetcher.get(url, headers={"Accept": accept})
         except FetchError as exc:
             raise SourceError(self.name, slug, exc.reason, exc.status) from exc
-        if resp.status_code == httpx.codes.NOT_FOUND:
-            raise BoardNotFoundError(self.name, slug, "board_not_found", resp.status_code)
         if resp.status_code != httpx.codes.OK:
             raise SourceError(self.name, slug, "http_error", resp.status_code)
+        return resp
+
+    async def _get_json(self, slug: str, url: str) -> Any:
+        resp = await self._get(slug, url, accept="application/json")
         try:
             return resp.json()
         except ValueError as exc:
@@ -159,17 +185,33 @@ class BaseAtsAdapter:
             try:
                 raw = to_raw(record)
                 if raw is not None:
-                    offers.append(build_offer(raw, ats=self.name, now=now))
+                    offers.append(self._build(raw, now))
             except (KeyError, TypeError, ValueError, ValidationError) as exc:
                 record_id = record.get("id") if isinstance(record, dict) else None
                 log.warning(
                     "skip",
                     extra={
-                        "reason": "bad_ats_record",
-                        "ats": self.name,
+                        "reason": "bad_record",
+                        "source": self.name,
                         "slug": slug,
                         "record_id": record_id,
                         "error": repr(exc),
                     },
                 )
         return offers
+
+
+class BaseAtsAdapter(BaseSource):
+    def _build(self, raw: RawPosting, now: datetime) -> Offer:
+        return build_offer(raw, ats=self.name, now=now)
+
+    async def fetch_offers(self, slug: str, *, context: BoardContext | None = None) -> list[Offer]:
+        raise NotImplementedError
+
+    async def _get(self, slug: str, url: str, *, accept: str) -> httpx.Response:
+        try:
+            return await super()._get(slug, url, accept=accept)
+        except SourceError as exc:
+            if exc.status == httpx.codes.NOT_FOUND:
+                raise BoardNotFoundError(self.name, slug, "board_not_found", exc.status) from exc
+            raise

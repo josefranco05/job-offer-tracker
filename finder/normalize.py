@@ -243,7 +243,9 @@ def canonicalize_url(url: str) -> str:
     query = [
         (k, v)
         for k, v in parse_qsl(parts.query, keep_blank_values=True)
-        if not k.lower().startswith("utm_") and k.lower() not in _TRACKING_PARAMS
+        # "&amp;utm_source=" escaped twice reads as a parameter called "amp;utm_source".
+        if not (name := k.lower().removeprefix("amp;")).startswith("utm_")
+        and name not in _TRACKING_PARAMS
     ]
     path = parts.path or "/"
     if len(path) > 1:

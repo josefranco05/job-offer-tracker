@@ -1,6 +1,5 @@
-# Per-domain overrides of the crawl defaults (CLAUDE.md §3). Keys are hosts as requested (e.g.
-# boards-api.greenhouse.io). rate_limit_per_second is applied since milestone 2; the rest in
-# milestone 4.
+# Per-domain overrides of the crawl defaults (CLAUDE.md §3). A key covers its subdomains' rate too.
+# Depth, pages and js_required apply to the site with exactly that name.
 # Example:
 # example.com:
 #   rate_limit_per_second: 0.5

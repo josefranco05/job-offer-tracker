@@ -108,3 +108,7 @@ class FakeLLM:
 
     async def aclose(self) -> None:
         self.closed = True
+
+
+def load_page(name: str) -> str:
+    return (FIXTURES / "pages" / name).read_text(encoding="utf-8")

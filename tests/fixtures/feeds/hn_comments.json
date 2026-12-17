@@ -1,0 +1,10 @@
+{"hits": [
+  {"objectID": "801", "parent_id": 800, "story_id": 800, "author": "someone", "created_at": "2026-12-02T15:00:00Z",
+   "comment_text": "Acme (YC S21) | Senior Backend Engineer | REMOTE (LATAM) | Full-time | <a href=\"https:&#x2F;&#x2F;jobs.ashbyhq.com&#x2F;acme\" rel=\"nofollow\">https:&#x2F;&#x2F;jobs.ashbyhq.com&#x2F;acme</a><p>We build logistics software.<p>Apply on our site."},
+  {"objectID": "802", "parent_id": 800, "story_id": 800, "author": "other", "created_at": "2026-12-02T16:00:00Z",
+   "comment_text": "Globex | Berlin, Germany | ONSITE | Data Engineer, Platform Engineer<p>Email us."},
+  {"objectID": "803", "parent_id": 801, "story_id": 800, "author": "reply", "created_at": "2026-12-02T17:00:00Z",
+   "comment_text": "Initech | Engineer | REMOTE | is this still open?"},
+  {"objectID": "804", "parent_id": 800, "story_id": 800, "author": "chat", "created_at": "2026-12-02T18:00:00Z",
+   "comment_text": "Thanks for running this thread."},
+  {"objectID": "805", "parent_id": 800, "story_id": 800, "author": null, "created_at": "2026-12-02T18:00:00Z", "comment_text": null}]}

@@ -33,7 +33,12 @@ class RateLimiter:
         self._locks: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
 
     def interval(self, host: str, crawl_delay: float | None = None) -> float:
-        rate = self._overrides.get(host.lower(), self._default_rate)
+        rate = self._default_rate
+        labels = host.lower().split(".")
+        for i in range(len(labels)):  # an override for acme.com also covers www.acme.com
+            if (override := self._overrides.get(".".join(labels[i:]))) is not None:
+                rate = override
+                break
         return max(1.0 / rate, crawl_delay or 0.0)
 
     async def acquire(self, host: str, *, crawl_delay: float | None = None) -> None:

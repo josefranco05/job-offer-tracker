@@ -181,7 +181,7 @@ _CITIES: dict[str, str] = {
     "RS": "belgrade",
     "IL": "tel aviv",
     "AE": "dubai|abu dhabi",
-    "IN": "bangalore|bengaluru|hyderabad|mumbai|pune|gurgaon|gurugram|new delhi|delhi|chennai",
+    "IN": "bangalore|bengaluru|hyderabad|mumbai|pune|gurgaon|gurugram|delhi|noida|chennai",
     "JP": "tokyo",
     "KR": "seoul",
     "AU": "sydney|melbourne|brisbane",

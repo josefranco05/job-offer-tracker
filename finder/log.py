@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import logging
+import warnings
 from datetime import UTC, datetime
 from typing import Any
 
@@ -39,3 +40,7 @@ def configure_logging(level: str = "INFO") -> None:
     root = logging.getLogger()
     root.handlers[:] = [handler]
     root.setLevel(level.upper())
+    # Not about us: an optional feature of a dependency, and pages without an article.
+    warnings.filterwarnings("ignore", message="SOCKS support in urllib3")
+    logging.getLogger("trafilatura").setLevel(logging.ERROR)
+    logging.getLogger("httpx").setLevel(logging.WARNING)  # one line per request, URL included

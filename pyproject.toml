@@ -8,14 +8,17 @@ authors = [
 requires-python = ">=3.15"
 dependencies = [
     "alembic>=1.20.1",
+    "extruct>=0.18.0",
     "httpx>=0.29.0",
     "openai>=3.72.0",
+    "playwright>=1.66.0",
     "psycopg[binary]>=3.3.9",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.3",
     "pyyaml>=6.0.4",
     "selectolax>=1.0.2",
     "sqlalchemy[asyncio]>=2.1,<2.2",
+    "trafilatura>=2.4.0",
     "typer>=0.29.3",
 ]
 
@@ -50,6 +53,10 @@ files = ["finder", "tests", "migrations"]
 [[tool.mypy.overrides]]
 module = "finder.*"
 strict = true
+
+[[tool.mypy.overrides]]
+module = "extruct.*"
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

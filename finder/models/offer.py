@@ -10,10 +10,10 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validato
 SalaryPeriod = Literal["hour", "month", "year"]
 Verdict = Literal["eligible", "ineligible", "unknown"]
 EligibilityMethod = Literal["structured", "ats", "rules", "llm"]
-SourceType = Literal["ats_api", "crawl"]
+SourceType = Literal["ats_api", "feed", "crawl"]
 RemoteType = Literal["remote", "hybrid", "onsite", "unknown"]
 OfferStatus = Literal["open", "closed"]
-ExtractionMethod = Literal["ats", "jsonld", "microdata", "llm"]
+ExtractionMethod = Literal["ats", "jsonld", "feed", "microdata", "llm"]
 
 
 class Salary(BaseModel):
@@ -51,6 +51,7 @@ class Offer(BaseModel):
     apply_url: str | None = None
     source_type: SourceType
     ats: str | None = None  # "greenhouse", "lever", ...
+    feed: str | None = None  # "himalayas", "remoteok", ...; the source to credit
     company: str = Field(min_length=1)
     company_domain: str | None = None
     title: str = Field(min_length=1)

@@ -1,0 +1,7 @@
+[{"last_updated": 1766000000, "legal": "API Terms of Service: please link back to the URL on Remote OK."},
+ {"slug": "remote-backend-engineer-acme-1", "id": "1", "date": "2026-12-15T10:00:00+00:00", "company": "Acme", "position": "Backend Engineer",
+  "tags": ["python"], "description": "<p>APIs.</p>", "location": "Latin America", "salary_min": 0, "salary_max": 0,
+  "apply_url": "https://remoteOK.com/remote-jobs/remote-backend-engineer-acme-1", "url": "https://remoteOK.com/remote-jobs/remote-backend-engineer-acme-1"},
+ {"slug": "remote-sre-globex-2", "id": "2", "date": "2026-12-14T10:00:00+00:00", "company": "Globex", "position": "SRE",
+  "description": "<p>On call.</p>", "location": "", "salary_min": 100000, "salary_max": 150000,
+  "url": "https://remoteOK.com/remote-jobs/remote-sre-globex-2"}]

@@ -25,10 +25,12 @@ TEST_DATABASE_URL = os.environ.get(
 
 @pytest.fixture(autouse=True)
 def _isolated_settings(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
-    """Tests never read the developer's .env or FINDER_* environment."""
+    """Tests never use the developer's .env, FINDER_* environment or database."""
     for key in list(os.environ):
         if key.startswith("FINDER_") and key != "FINDER_TEST_DATABASE_URL":
             monkeypatch.delenv(key)
+    # Never the default URL: that's the owner's real database.
+    monkeypatch.setenv("FINDER_DATABASE_URL", TEST_DATABASE_URL)
     monkeypatch.chdir(ROOT / "tests")  # no .env here
     get_settings.cache_clear()
     yield
