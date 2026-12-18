@@ -4,7 +4,11 @@ The **finder** is the first component of a personal "reverse ATS": it discovers 
 offers, normalizes them into one schema, decides whether a Colombia-based remote candidate can
 apply, deduplicates them and stores them in Postgres.
 
-Guiding principle: **signal over volume**. An offer the owner can't apply to is noise; when in
+The **tailor** is the second component: for one offer the owner picks, it builds a truthful,
+ATS-friendly CV from the owner's master profile (§4.5). The two share `db/`, `schemas/` and `llm/`
+and never import each other.
+
+Guiding principle for the finder: **signal over volume**. An offer the owner can't apply to is noise; when in
 doubt, choose the option that yields fewer, more eligible offers.
 
 > The rules (crawling policy, stack, milestones) live in [CLAUDE.md](CLAUDE.md). This file
@@ -23,6 +27,9 @@ eligible offers. No company names are needed beforehand: `seeds.yaml` only holds
 | Job feeds | Most of the offers at unknown companies, already marked as remote |
 | ATS boards | Complete, structured job lists. Boards are found from feed offers, a public directory of remote companies and career pages |
 | Company sites | Few offers of their own; mainly they reveal which ATS a company uses |
+
+**Tailor:** milestones 1–6 of `tailor/CLAUDE.md` are done, plus the cover note from milestone 7.
+URL input (also milestone 7) waits for a decision on where the fetcher and extraction should live.
 
 The LLM step is written and tested against a fake, but has not yet run against the real DeepSeek
 API. It stays off until `FINDER_LLM_API_KEY` and `FINDER_LLM_MODEL` are set.
@@ -93,7 +100,17 @@ flowchart LR
 | `schemas/` (top level) | Shared Pydantic schemas: `Offer`, `Eligibility`, `Salary` and their `Literal` types (finder/CLAUDE.md §6). Imports nothing of ours. |
 | `db/` (top level) | Shared database layer: `models.py` (every SQLAlchemy table), `engine.py` (`create_engine()`, `session_scope()`), `config.py` (`DatabaseSettings`, `FINDER_DATABASE_URL`, nested as `FinderSettings.database`), `aio.py` (event-loop factory: selector loop on Windows, required by async psycopg). Imports only `schemas`. |
 | `finder/log.py` | JSON log formatter: `log.info("skip", extra={"reason": ...})`. |
-| `migrations/` | Alembic: `0001` baseline, `0002` index for `show`, `0003` feeds, `0004` boards, crawl schedule, freshness. |
+| `schemas/profile.py`, `schemas/analysis.py` | The master profile schema and `OfferAnalysis`, shared because the scorer will read them too. |
+| `db/convert.py` | `row_to_offer()`: an `offers` row → `schemas.Offer`. Used by finder and tailor. |
+| `tailor/cli.py`, `tailor/make.py` | Tailor commands; `make_cv()` runs the pipeline for one offer, `render_draft()` the render + ATS check. |
+| `tailor/profile.py`, `tailor/text.py` | Load and check the master profile, build the `ProfileIndex` (aliases, recency). Text helpers: `fold`, number and unit parsing, technology matching. |
+| `tailor/offer.py`, `tailor/analyze.py` | Offer from the DB or a file; `tailor_analyze` with verbatim filtering and caching. |
+| `tailor/select.py`, `tailor/write.py` | Deterministic fact selection; `tailor_write` with one retry, then drop what's still invalid. Cover note. |
+| `tailor/validate.py`, `tailor/review.py` | The deterministic validator (errors and warnings) and the `tailor_check` review (warnings only). |
+| `tailor/coverage.py`, `tailor/draft.py` | Coverage report; `Draft` model and its YAML round-trip. |
+| `tailor/render/` | `typst.py` (JSON → Typst → PDF, page fitting) and `ats_check.py` (pypdf read-back). Template in `tailor/templates/cv.typ`. |
+| `tailor/store.py` | `offer_analyses`, `tailored_cvs`, `llm_calls` for the tailor. |
+| `migrations/` | Alembic: `0001` baseline, `0002` index for `show`, `0003` feeds, `0004` boards, crawl schedule, freshness, `0005` offer analyses and tailor purposes, `0006` tailored CVs. |
 
 ---
 
@@ -110,6 +127,8 @@ erDiagram
     crawl_runs ||--o{ frontier_urls : "last fetched"
     crawl_runs ||--o{ llm_calls : "made during"
     domains ||--o{ frontier_urls : "hosts"
+    offers |o--o{ offer_analyses : "analyzed as"
+    offers |o--o{ tailored_cvs : "tailored for"
 
     companies {
         bigint id PK
@@ -199,12 +218,38 @@ erDiagram
     llm_calls {
         bigint id PK
         bigint crawl_run_id FK
-        string purpose "extract | classify | eligibility"
+        string purpose "extract | classify | eligibility | tailor_*"
         string model
         int prompt_tokens
         int cache_hit_tokens
         numeric cost_estimate_usd
         bool success
+    }
+
+    offer_analyses {
+        string key PK "sha256(title, description, prompt version)"
+        string offer_id FK "null for --file postings"
+        string prompt_version
+        string model
+        jsonb analysis
+    }
+
+    tailored_cvs {
+        bigint id PK
+        string offer_id FK
+        text company
+        text title
+        string language "en | es"
+        text out_dir UK
+        string profile_hash
+        jsonb analysis
+        jsonb draft
+        jsonb coverage
+        text pdf_path
+        string rendered_draft_hash
+        string status "draft | approved"
+        numeric cost_usd
+        timestamptz approved_at
     }
 ```
 
@@ -213,6 +258,8 @@ Notes:
 - Enumerations are `TEXT + CHECK` constraints, not Postgres `ENUM`s (adding a value is a simple
   migration). Their allowed values come from the `Literal` types in `schemas/offer.py`.
 - `Offer.salary` and `Offer.eligibility` are flattened into `salary_*` / `eligibility_*` columns.
+- The tailor's foreign keys to `offers` are `ON DELETE SET NULL`: a CV outlives its offer.
+  `llm_calls.crawl_run_id` is null for tailor calls.
 
 ### 3.2 Offer identity and dedupe
 
@@ -391,6 +438,39 @@ flowchart TD
   - Remote type: ATS field first, then keywords; no keyword → `unknown`, never `onsite`.
 - **Judgment calls** are marked in the code with `# DECISION:` comments; grep for them.
 
+### 4.5 Tailor: one offer → one CV
+
+```mermaid
+flowchart LR
+    O["offer<br/>DB id or --file"] --> A["analyze<br/>tailor_analyze, cached"]
+    A --> S["select<br/>deterministic"]
+    P[("master profile<br/>profile/master.yaml")] --> S
+    S --> W["write<br/>tailor_write, 1 retry"]
+    W --> V["validate<br/>deterministic"]
+    V --> C["coverage.md"]
+    V --> D["draft.yaml"]
+    D -->|"owner edits"| V2["check"]
+    V2 --> R["render<br/>Typst, page fitting"] --> K["ATS check<br/>pypdf"] --> PDF["cv.pdf"]
+    PDF -->|"owner decides"| AP["approve"]
+```
+
+- **Tailored, never invented.** Every CV line carries the IDs of the facts it comes from. The
+  deterministic validator decides: numbers must be in the cited facts' metrics, technologies in
+  the profile (and, in a bullet, in the cited facts), verbs no stronger than the facts' scope,
+  companies and titles from the profile. The `tailor_check` LLM review can only add warnings.
+- **Analysis** keeps only requirements quoted in the posting and is cached in `offer_analyses`.
+  The offer's wording reaches the CV only through aliases in the profile.
+- **Selection** is pure: requirement skills → profile skills via the alias index, then facts scored
+  by musts, nice-to-haves, recency and scope. The 3 most recent roles are always kept.
+- **Writing** gets the analysis, the selected facts and the summaries, never contact details. It may
+  cite only the IDs it was given. One retry with the error list, then invalid lines are dropped and
+  reported. Nothing is invented to fix a line.
+- **Rendering** passes the draft to Typst as JSON (`sys.inputs`), so text can't inject markup. If
+  the CV is too long, projects go first, then older roles' bullets. The ATS check reads the PDF back
+  and fails on missing name, email, headings, companies or dates, garbled glyphs, or too many pages.
+- **The owner decides.** `approve` requires the PDF to match the current draft. Nothing is sent
+  anywhere.
+
 ---
 
 ## 5. Quick start
@@ -441,6 +521,11 @@ database/user/password `finder`. The `finder_test` database is wiped by the test
 | `finder show --all --any-role --since 7d --format json --limit 20` | Also unknown and ineligible ones, and other titles; posted (or first seen) in the last 7 days, as JSON. |
 | `finder stats` | Yield per source, boards, sites, LLM cost, blocked domains, recent runs. |
 | `finder explain <id>` | Why an offer got its verdict, and how it was extracted. |
+| `tailor profile validate` / `profile stats` | Check the master profile; counts of roles, facts, skills. |
+| `tailor make <id>` / `--file posting.txt --company X` | Draft CV, coverage report and (if valid) PDF in `out/<date>_<company>_<title>/`. Options: `--lang`, `--pages`, `--cover-note`, `--no-review`, `--no-render`. |
+| `tailor check <draft.yaml> [--llm]` | Validate a hand-edited draft. |
+| `tailor render <draft.yaml>` | Validate, render, ATS check. |
+| `tailor approve <draft.yaml>` / `list [--status]` / `open <id>` | Workflow: mark approved, list CVs, open the latest PDF for an offer. |
 
 ### Configuration
 
@@ -452,6 +537,8 @@ database/user/password `finder`. The `finder_test` database is wiped by the test
 | `config/seeds.yaml` | Optional favorites, polled every run and kept whatever the title: ATS boards (bare slug or `{slug, company, domain}`) and company domains. Lever/Ashby feeds have no company name, so set `company` for nicer records. |
 | `config/domains.yaml` | Per-domain overrides: rate, depth, page cap, `js_required`. |
 | `config/blocklist.txt` | One domain per line; subdomains are blocked too. |
+| `TAILOR_*` env vars | `PROFILE_PATH`, `OUTPUT_DIR`, `WRITE_MODEL` (stronger model for writing only), `MAX_LLM_CALLS`, `LOG_LEVEL`. The tailor reuses `FINDER_DATABASE_URL` and `FINDER_LLM_*`. See `tailor/config.py`. |
+| `profile/master.yaml` | The owner's master profile (gitignored). Start from `examples/master.example.yaml`. |
 
 Logs are JSON lines on stderr; every skip, retry and failure carries a `reason`.
 
@@ -463,7 +550,7 @@ Logs are JSON lines on stderr; every skip, retry and failure carries a `reason`.
 uv run pytest                 # all tests (DB tests skip if nothing listens on :5433)
 uv run pytest -m "not db"     # without Postgres
 uv run ruff check . && uv run ruff format --check .
-uv run mypy                   # strict on finder/
+uv run mypy                   # strict on every package
 ```
 
 - **Tests never touch the network or a real LLM**: HTTP is mocked with `respx`, clocks are fake
@@ -478,7 +565,7 @@ uv run mypy                   # strict on finder/
 
 ### Gotchas
 
-- **Windows + async psycopg** needs a selector event loop: always go through `finder.aio.run()`
+- **Windows + async psycopg** needs a selector event loop: always go through `db.aio.run()`
   / `aio.loop_factory` (CLI, Alembic and tests already do).
 - **Pylance vs mypy**: for errors only Pylance reports, use
   `# pyright: ignore[<rule>]`; a bare `# type: ignore` fails strict mypy as "unused".
