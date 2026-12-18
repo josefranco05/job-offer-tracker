@@ -12,39 +12,17 @@ from typing import Any
 from sqlalchemy import ColumnElement, and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from db.convert import OFFER_COLUMNS, row_eligibility, row_to_offer
 from db.models import Company, Domain, LlmCall, OfferRow
 from finder.dedupe import fingerprint, merge
 from finder.eligibility.classifier import CompanyMemory, content_hash
 from finder.normalize import normalize_company
 from llm.base import CallRecord
-from schemas.offer import Eligibility, Offer, Salary
+from schemas.offer import Eligibility, Offer
 
 log = logging.getLogger(__name__)
 
 MISSING_RUNS_TO_CLOSE = 2
-
-# Columns written from an Offer. Identity (id, canonical_url) and first_seen are set on insert only.
-_OFFER_COLUMNS = (
-    "source_url",
-    "apply_url",
-    "source_type",
-    "ats",
-    "feed",
-    "company",
-    "company_domain",
-    "title",
-    "title_normalized",
-    "seniority",
-    "description_text",
-    "description_html",
-    "location_raw",
-    "remote_type",
-    "employment_type",
-    "date_posted",
-    "last_seen",
-    "status",
-    "extraction_method",
-)
 
 
 def _decimal(value: float | None) -> Decimal | None:
@@ -53,7 +31,7 @@ def _decimal(value: float | None) -> Decimal | None:
 
 def offer_values(offer: Offer) -> dict[str, Any]:
     """Flat column values for ``offers`` (§6 nested salary/eligibility flattened)."""
-    values: dict[str, Any] = {name: getattr(offer, name) for name in _OFFER_COLUMNS}
+    values: dict[str, Any] = {name: getattr(offer, name) for name in OFFER_COLUMNS}
     salary = offer.salary
     values |= {
         "salary_min": _decimal(salary.min) if salary else None,
@@ -69,36 +47,6 @@ def offer_values(offer: Offer) -> dict[str, Any]:
         "content_hash": content_hash(offer),
     }
     return values
-
-
-def _row_eligibility(row: OfferRow) -> Eligibility:
-    return Eligibility(
-        verdict=row.eligibility_verdict,  # pyright: ignore[reportArgumentType]
-        confidence=row.eligibility_confidence,
-        regions=list(row.eligibility_regions or []),
-        evidence=row.eligibility_evidence,
-        method=row.eligibility_method,  # pyright: ignore[reportArgumentType]
-    )
-
-
-def row_to_offer(row: OfferRow) -> Offer:
-    salary = None
-    if row.salary_min is not None or row.salary_max is not None:
-        salary = Salary(
-            min=float(row.salary_min) if row.salary_min is not None else None,
-            max=float(row.salary_max) if row.salary_max is not None else None,
-            currency=row.salary_currency,
-            period=row.salary_period,  # pyright: ignore[reportArgumentType]
-        )
-    data: dict[str, Any] = {name: getattr(row, name) for name in _OFFER_COLUMNS}
-    data |= {
-        "id": row.id,
-        "canonical_url": row.canonical_url,
-        "first_seen": row.first_seen,
-        "salary": salary,
-        "eligibility": _row_eligibility(row),
-    }
-    return Offer.model_validate(data)
 
 
 @dataclass
@@ -164,7 +112,7 @@ async def load_llm_verdicts(
             OfferRow.content_hash.in_({content_hash(o) for o in offers}),
         )
     )
-    return {r.content_hash: _row_eligibility(r) for r in rows if r.content_hash}
+    return {r.content_hash: row_eligibility(r) for r in rows if r.content_hash}
 
 
 async def record_llm_call(session: AsyncSession, call: CallRecord, *, run_id: int | None) -> None:
