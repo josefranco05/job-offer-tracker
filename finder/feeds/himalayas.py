@@ -13,12 +13,13 @@ from __future__ import annotations
 from typing import Any, ClassVar
 from urllib.parse import urlencode
 
-from finder.crawl.fetcher import Fetcher
 from finder.feeds.base import BaseFeed
 from finder.feeds.config import HimalayasConfig
-from finder.normalize import join_locations, make_salary, parse_datetime
-from finder.sources.base import Clock, RawPosting
+from finder.sources.base import Clock
+from schemas.normalize import join_locations, make_salary, parse_datetime
 from schemas.offer import Offer
+from schemas.posting import RawPosting
+from web.fetch.fetcher import Fetcher
 
 API = "https://himalayas.app/jobs/api/search"
 

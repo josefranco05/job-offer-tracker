@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 from pydantic import ValidationError
 
-from finder.config import DEFAULT_BROWSER_UA, FinderSettings, get_settings
+from finder.config import FinderSettings, get_settings
+from web.config import DEFAULT_BROWSER_UA, FetchSettings
 
 
 def test_defaults_match_claude_md() -> None:
@@ -12,11 +15,11 @@ def test_defaults_match_claude_md() -> None:
     assert s.llm.strict is True
     assert s.llm.max_calls_per_run == 500
     assert s.llm.api_key is None
-    assert s.rate_limit_per_second == 1.0
+    assert s.fetch.rate_limit_per_second == 1.0
     assert s.max_concurrency == 10
     assert s.max_depth == 3
     assert s.max_pages_per_domain == 200
-    assert s.block_after_failed_runs == 3
+    assert s.fetch.block_after_failed_runs == 3
     assert s.deprioritize_after_runs == 5
 
 
@@ -41,12 +44,29 @@ def test_negative_budget_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_user_agent_browser_like_with_contact() -> None:
-    assert FinderSettings().effective_user_agent == DEFAULT_BROWSER_UA
-    ua = FinderSettings(contact_email="me@example.com").effective_user_agent
+    assert FetchSettings().effective_user_agent == DEFAULT_BROWSER_UA
+    ua = FetchSettings(contact_email="me@example.com").effective_user_agent
     assert ua.startswith("Mozilla/5.0")
     assert ua.endswith("(+contact: me@example.com)")
 
 
 def test_user_agent_override_wins() -> None:
-    s = FinderSettings(contact_email="me@example.com", user_agent="custom/1.0")
+    s = FetchSettings(contact_email="me@example.com", user_agent="custom/1.0")
     assert s.effective_user_agent == "custom/1.0"
+
+
+def test_fetch_settings_keep_their_finder_names(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("FINDER_CONTACT_EMAIL", "me@example.com")
+    monkeypatch.setenv("FINDER_RATE_LIMIT_PER_SECOND", "0.5")
+    monkeypatch.setenv("FINDER_BLOCK_AFTER_FAILED_RUNS", "4")
+    monkeypatch.setenv("FINDER_CONFIG_DIR", str(tmp_path))
+    s = FinderSettings()
+    assert s.fetch.effective_user_agent.endswith("(+contact: me@example.com)")
+    assert s.fetch.rate_limit_per_second == 0.5
+    assert s.fetch.block_after_failed_runs == 4
+    # One variable moves the finder's files and the fetcher's alike.
+    assert s.config_dir == tmp_path
+    assert s.fetch.blocklist_path == tmp_path / "blocklist.txt"
+    assert s.fetch.domains_path == tmp_path / "domains.yaml"

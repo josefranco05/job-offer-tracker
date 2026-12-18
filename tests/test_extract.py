@@ -8,12 +8,14 @@ from typing import Any
 import pytest
 from fakes import FakeLLM, load_page
 
-from finder.crawl.page import Page
-from finder.extract.cascade import Extracted, Site, extract_page, structured_postings
-from finder.extract.jsonld import extract_jsonld, find_job_postings, lenient_loads
-from finder.extract.llm import ExtractedPosting
-from finder.extract.microdata import extract_microdata, page_location, page_title
+from finder.extract.cascade import Extracted, Site, extract_page
+from finder.extract.location import page_location
 from llm.base import LLMDisabledError, LLMError, LLMProvider
+from web.extract.jsonld import extract_jsonld, find_job_postings, lenient_loads
+from web.extract.llm import ExtractedPosting
+from web.extract.microdata import extract_microdata, page_title
+from web.extract.structured import structured_postings
+from web.page import Page
 
 NOW = datetime(2026, 12, 17, 12, tzinfo=UTC)
 ACME = Site("acme.com", "Acme")

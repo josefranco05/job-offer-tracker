@@ -10,13 +10,13 @@ from typing import Any
 import httpx
 from pydantic import BaseModel
 
-from finder.crawl.blocklist import Blocklist
-from finder.crawl.fetcher import Fetcher
-from finder.crawl.ratelimit import RateLimiter
 from finder.dedupe import offer_id
 from finder.sources.base import UNCLASSIFIED
 from llm.base import Prompt
 from schemas.offer import Offer
+from web.fetch.blocklist import Blocklist
+from web.fetch.fetcher import Fetcher
+from web.fetch.ratelimit import RateLimiter
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 UA = "Mozilla/5.0 (test) (+contact: owner@example.invalid)"

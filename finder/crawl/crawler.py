@@ -28,8 +28,6 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 from db.engine import session_scope
 from db.models import Domain, FrontierUrl, OfferRow
 from finder.crawl import frontier
-from finder.crawl.blocklist import Blocklist
-from finder.crawl.blocks import detect_login_wall
 from finder.crawl.classify import PageType, classify_page, classify_with_llm
 from finder.crawl.discovery import (
     CAREER_PATHS,
@@ -43,14 +41,10 @@ from finder.crawl.discovery import (
     same_site,
     worth_fetching,
 )
-from finder.crawl.fetcher import BlockedError, Fetcher, FetchError, SkippedError
 from finder.crawl.frontier import FoundUrl, Outcome
-from finder.crawl.page import Page
 from finder.dedupe import dedupe_batch
 from finder.eligibility.classifier import CompanyMemory, classify_offers
-from finder.extract.cascade import Extracted, Site, extract_page, structured_postings
-from finder.extract.microdata import page_title
-from finder.normalize import canonicalize_url, normalize_domain
+from finder.extract.cascade import Extracted, Site, extract_page
 from finder.pipeline import BoardResult, LLMFactory, PollReport, Run, open_run
 from finder.roles import RoleFilter
 from finder.seeds import AtsName
@@ -68,7 +62,14 @@ from finder.store import (
     touch_offers,
     upsert_offers,
 )
+from schemas.normalize import canonicalize_url, normalize_domain
 from schemas.offer import Offer
+from web.extract.microdata import page_title
+from web.extract.structured import structured_postings
+from web.fetch.blocklist import Blocklist
+from web.fetch.blocks import detect_login_wall
+from web.fetch.fetcher import BlockedError, Fetcher, FetchError, SkippedError
+from web.page import Page
 
 log = logging.getLogger(__name__)
 

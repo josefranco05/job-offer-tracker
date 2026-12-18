@@ -14,12 +14,13 @@ from html import escape
 from typing import Any, ClassVar
 from urllib.parse import quote, urlencode
 
-from finder.crawl.fetcher import Fetcher
 from finder.feeds.base import BaseFeed
 from finder.feeds.config import GetOnBoardConfig
-from finder.normalize import join_locations, make_salary, parse_datetime
-from finder.sources.base import Clock, RawPosting, SourceError
+from finder.sources.base import Clock, SourceError
+from schemas.normalize import join_locations, make_salary, parse_datetime
 from schemas.offer import Offer
+from schemas.posting import RawPosting
+from web.fetch.fetcher import Fetcher
 
 API = "https://www.getonbrd.com/api/v0/categories/{category}/jobs"
 PER_PAGE = 100

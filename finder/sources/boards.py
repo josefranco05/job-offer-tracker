@@ -27,10 +27,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from db.models import AtsBoard, Domain, OfferRow
 from finder.eligibility.geo import fold
-from finder.normalize import normalize_company
 from finder.seeds import ATS_NAMES, AtsName
 from finder.sources.directory import DirectoryCompany
 from finder.sources.registry import find_boards
+from schemas.normalize import normalize_company
 
 log = logging.getLogger(__name__)
 

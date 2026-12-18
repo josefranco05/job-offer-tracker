@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from finder.dedupe import dedupe_batch, fingerprint, merge, offer_id
-from finder.normalize import normalize_title
+from schemas.normalize import normalize_title
 from schemas.offer import Eligibility, Offer, Salary
 
 T0 = datetime(2026, 12, 1, 12, tzinfo=UTC)

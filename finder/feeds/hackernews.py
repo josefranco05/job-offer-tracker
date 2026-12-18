@@ -13,9 +13,10 @@ from typing import Any, ClassVar
 
 from finder.eligibility.geo import find_places
 from finder.feeds.base import BaseFeed
-from finder.normalize import html_to_text, parse_datetime
-from finder.sources.base import RawPosting, SourceError
+from finder.sources.base import SourceError
+from schemas.normalize import html_to_text, parse_datetime
 from schemas.offer import Offer
+from schemas.posting import RawPosting
 
 API = "https://hn.algolia.com/api/v1/search_by_date"
 STORIES = f"{API}?tags=story,author_whoishiring&hitsPerPage=10"

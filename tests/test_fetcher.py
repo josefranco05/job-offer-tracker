@@ -12,11 +12,11 @@ import pytest
 import respx
 from fakes import FakeClock, make_fetcher
 
-from finder.config import FinderSettings
-from finder.crawl.blocklist import Blocklist
-from finder.crawl.fetcher import FetchError, SkippedError, parse_retry_after
-from finder.crawl.ratelimit import RateLimiter
-from finder.pipeline import open_fetcher
+from web.config import FetchSettings
+from web.fetch.blocklist import Blocklist
+from web.fetch.factory import open_fetcher
+from web.fetch.fetcher import FetchError, SkippedError, parse_retry_after
+from web.fetch.ratelimit import RateLimiter
 
 ROBOTS_ALLOW = "User-agent: *\nAllow: /\n"
 
@@ -41,7 +41,7 @@ def test_blocklist_matches_domain_and_subdomains(tmp_path: Path) -> None:
 
 
 def test_repo_blocklist_has_starter_entries() -> None:
-    from finder.config import PROJECT_ROOT  # noqa: PLC0415
+    from web.config import PROJECT_ROOT  # noqa: PLC0415
 
     bl = Blocklist.load(PROJECT_ROOT / "config" / "blocklist.txt")
     for domain in ("linkedin.com", "indeed.com", "glassdoor.com", "ziprecruiter.com"):
@@ -255,7 +255,7 @@ async def test_cookies_are_not_kept() -> None:
         cookie = "city=Bogot\u00e1".encode("latin-1")
         return httpx.Response(200, headers=[(b"set-cookie", cookie)])
 
-    settings = FinderSettings(rate_limit_per_second=1000)
+    settings = FetchSettings(rate_limit_per_second=1000)
     async with open_fetcher(settings, transport=httpx.MockTransport(answer)) as fetcher:
         await fetcher.get("https://a.com/1")
         await fetcher.get("https://a.com/2")

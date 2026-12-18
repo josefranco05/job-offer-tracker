@@ -14,12 +14,12 @@ import typer
 from db import aio
 from db.engine import create_engine, session_scope
 from finder.config import get_settings
-from finder.crawl.blocklist import Blocklist
 from finder.log import configure_logging
 from finder.roles import RoleFilter
 from finder.seeds import AtsName, BoardSeed, SeedError, add_seed, validate_domain
 from finder.sources.registry import fingerprint_url
 from schemas.offer import Offer
+from web.fetch.blocklist import Blocklist
 
 if TYPE_CHECKING:
     from finder.config import FinderSettings
@@ -270,7 +270,7 @@ def seed_add(
     fingerprinted = fingerprint_url(target) if "/" in target or "." in target else None
     if fingerprinted is not None:
         target = f"{fingerprinted[0]}:{fingerprinted[1]}"
-    elif Blocklist.load(settings.config_dir / "blocklist.txt").is_blocked(target):
+    elif Blocklist.load(settings.fetch.blocklist_path).is_blocked(target):
         _fail(f"{target} is on config/blocklist.txt; not adding it.")
     try:
         label, added = add_seed(settings.config_dir / "seeds.yaml", target)

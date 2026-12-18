@@ -20,9 +20,9 @@ from finder.crawl.discovery import (
     same_site,
     worth_fetching,
 )
-from finder.crawl.page import Page
 from finder.roles import RoleConfig, RoleFilter
 from llm.base import LLMDisabledError, LLMError
+from web.page import Page
 
 ROLES = RoleFilter(RoleConfig(include=["python", "back end", "platform engineer", "data engineer"]))
 

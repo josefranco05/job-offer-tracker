@@ -17,10 +17,10 @@ from dataclasses import dataclass
 import httpx
 import yaml
 
-from finder.crawl.fetcher import Fetcher, FetchError
-from finder.normalize import normalize_domain
 from finder.seeds import SeedError, validate_domain
 from finder.sources.base import SourceError
+from schemas.normalize import normalize_domain
+from web.fetch.fetcher import Fetcher, FetchError
 
 log = logging.getLogger(__name__)
 

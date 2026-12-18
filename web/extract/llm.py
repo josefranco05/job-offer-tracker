@@ -1,4 +1,4 @@
-"""Last extractor of the cascade (CLAUDE.md §7.5.4): the LLM reads the cleaned page text."""
+"""Last extractor of the cascade (finder/CLAUDE.md §7.5.4): the LLM reads the cleaned page text."""
 
 from __future__ import annotations
 
@@ -6,10 +6,10 @@ import logging
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from finder.crawl.page import Page
-from finder.normalize import clean_whitespace
-from finder.sources.base import RawPosting
 from llm.base import LLMDisabledError, LLMError, LLMProvider, Prompt
+from schemas.normalize import clean_whitespace
+from schemas.posting import RawPosting
+from web.page import Page
 
 log = logging.getLogger(__name__)
 

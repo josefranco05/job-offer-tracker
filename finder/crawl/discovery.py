@@ -17,11 +17,11 @@ from typing import Literal
 from urllib.parse import urljoin, urlsplit
 from xml.etree import ElementTree
 
-from finder.crawl.blocks import is_login_url
-from finder.crawl.page import Page
 from finder.eligibility.geo import fold
-from finder.normalize import canonicalize_url, parse_datetime
 from finder.roles import RoleFilter
+from schemas.normalize import canonicalize_url, parse_datetime
+from web.fetch.blocks import is_login_url
+from web.page import Page
 
 CAREER_PATHS = ("/careers", "/jobs", "/join-us", "/careers/jobs")
 

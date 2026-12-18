@@ -20,6 +20,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from finder.eligibility.rules import Signal, TextSignals, assess_location, assess_title, scan_text
 from llm.base import LLMDisabledError, LLMError, LLMProvider, Prompt
 from schemas.offer import Eligibility, EligibilityMethod, Offer, RemoteType, Verdict
+from web.extract.jsonld import StructuredLocation
 
 log = logging.getLogger(__name__)
 
@@ -37,14 +38,6 @@ PROMPT_VERSION = 1
 class CompanyMemory:
     status: ColombiaEligibility = "unknown"
     evidence: str | None = None
-
-
-@dataclass(frozen=True)
-class StructuredLocation:
-    """Location data of a schema.org ``JobPosting`` (``finder/extract/jsonld.py``)."""
-
-    telecommute: bool  # jobLocationType == "TELECOMMUTE"
-    applicant_locations: tuple[str, ...] = ()  # applicantLocationRequirements names
 
 
 @dataclass(frozen=True)

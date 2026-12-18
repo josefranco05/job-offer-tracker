@@ -10,9 +10,9 @@ from __future__ import annotations
 from typing import Any, ClassVar
 
 from finder.feeds.base import BaseFeed
-from finder.normalize import join_locations, make_salary, parse_datetime
-from finder.sources.base import RawPosting
+from schemas.normalize import join_locations, make_salary, parse_datetime
 from schemas.offer import Offer
+from schemas.posting import RawPosting
 
 API = "https://remoteok.com/api"
 

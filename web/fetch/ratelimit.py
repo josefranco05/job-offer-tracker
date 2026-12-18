@@ -1,4 +1,4 @@
-"""Per-domain rate limiting (CLAUDE.md §3): default 1 req/s, ``Crawl-delay`` honored.
+"""Per-domain rate limiting (finder/CLAUDE.md §3): default 1 req/s, ``Crawl-delay`` honored.
 
 The clock and sleep are injectable so tests can use a fake clock.
 """

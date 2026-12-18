@@ -6,7 +6,7 @@ import httpx
 import pytest
 from fakes import UA, FakeClock
 
-from finder.crawl.robots import RobotsCache, RobotsRules, StoredRobots
+from web.fetch.robots import RobotsCache, RobotsRules, StoredRobots
 
 # Shaped like himalayas.app's.
 HIMALAYAS = """

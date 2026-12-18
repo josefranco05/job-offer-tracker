@@ -10,9 +10,9 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from finder.crawl.discovery import Link, is_career_url, is_posting_url
-from finder.crawl.page import Page
 from finder.eligibility.geo import fold
 from llm.base import LLMDisabledError, LLMError, LLMProvider, Prompt
+from web.page import Page
 
 log = logging.getLogger(__name__)
 

@@ -1,4 +1,4 @@
-"""``config/domains.yaml``: per-domain overrides of the crawl defaults (CLAUDE.md §3).
+"""``config/domains.yaml``: per-domain overrides of the crawl defaults (finder/CLAUDE.md §3).
 
 A key covers its subdomains too, unless they have their own entry.
 """

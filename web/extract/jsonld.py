@@ -1,4 +1,4 @@
-"""schema.org ``JobPosting`` in JSON-LD (CLAUDE.md §7.5.2).
+"""schema.org ``JobPosting`` in JSON-LD (finder/CLAUDE.md §7.5.2).
 
 Handles arrays, ``@graph`` and nesting (``mainEntity``, ``itemListElement``), and the malformed JSON
 real pages have: raw line breaks, trailing commas, comments, HTML entities. The mapping from a
@@ -17,15 +17,22 @@ from datetime import datetime, timedelta
 from typing import Any
 from urllib.parse import urljoin
 
-from finder.crawl.page import Page
-from finder.eligibility.classifier import StructuredLocation
-from finder.normalize import join_locations, make_salary, normalize_domain, parse_datetime
-from finder.sources.base import RawPosting
+from schemas.normalize import join_locations, make_salary, normalize_domain, parse_datetime
 from schemas.offer import Salary
+from schemas.posting import RawPosting
+from web.page import Page
 
 log = logging.getLogger(__name__)
 
 MAX_DEPTH = 8
+
+
+@dataclass(frozen=True)
+class StructuredLocation:
+    """Location data of a schema.org ``JobPosting``, for eligibility."""
+
+    telecommute: bool  # jobLocationType == "TELECOMMUTE"
+    applicant_locations: tuple[str, ...] = ()  # applicantLocationRequirements names
 
 
 @dataclass(frozen=True)

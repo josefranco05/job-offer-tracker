@@ -19,9 +19,9 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from db.engine import session_scope
 from db.models import OfferRow
-from finder.crawl.fetcher import Fetcher, FetchError, SkippedError
 from finder.pipeline import BoardResult, PollReport, open_run
 from finder.store import close_offer
+from web.fetch.fetcher import Fetcher, FetchError, SkippedError
 
 log = logging.getLogger(__name__)
 

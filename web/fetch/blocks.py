@@ -1,4 +1,4 @@
-"""Recognizing pages that tell crawlers to stop (CLAUDE.md §3, fixed rule 2).
+"""Recognizing pages that tell crawlers to stop (finder/CLAUDE.md §3, fixed rule 2).
 
 A challenge, CAPTCHA or login wall is never worked around: the host is marked ``blocked`` and not
 asked again.

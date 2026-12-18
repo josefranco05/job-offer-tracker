@@ -16,8 +16,8 @@ from db.convert import OFFER_COLUMNS, row_eligibility, row_to_offer
 from db.models import Company, Domain, LlmCall, OfferRow
 from finder.dedupe import fingerprint, merge
 from finder.eligibility.classifier import CompanyMemory, content_hash
-from finder.normalize import normalize_company
 from llm.base import CallRecord
+from schemas.normalize import normalize_company
 from schemas.offer import Eligibility, Offer
 
 log = logging.getLogger(__name__)

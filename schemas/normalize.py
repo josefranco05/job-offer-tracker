@@ -1,4 +1,4 @@
-"""Pure normalization helpers (CLAUDE.md §7.7): titles, locations, remote type, salary, URLs.
+"""Pure normalization helpers (finder/CLAUDE.md §7.7): titles, locations, remote type, salary, URLs.
 
 Everything here is a pure function so it can be table-tested without I/O.
 """

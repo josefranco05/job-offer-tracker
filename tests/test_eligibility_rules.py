@@ -7,15 +7,10 @@ from typing import Any
 import pytest
 from fakes import make_offer
 
-from finder.eligibility.classifier import (
-    CompanyMemory,
-    StructuredLocation,
-    assess,
-    decide,
-    learn_company,
-)
+from finder.eligibility.classifier import CompanyMemory, assess, decide, learn_company
 from finder.eligibility.geo import find_places, fold
 from schemas.offer import RemoteType, Verdict
+from web.extract.jsonld import StructuredLocation
 
 NO_MEMORY = CompanyMemory()
 

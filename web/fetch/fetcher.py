@@ -1,4 +1,4 @@
-"""Polite HTTP fetching (CLAUDE.md §3, §7.3).
+"""Polite HTTP fetching (finder/CLAUDE.md §3, §7.3).
 
 Every request goes through: blocklist → robots.txt → per-domain rate limit → GET, with
 exponential backoff + jitter on 429/503 and network errors, honoring ``Retry-After``. Redirects
@@ -6,7 +6,7 @@ are followed by hand so each hop is checked against the blocklist and robots.txt
 
 A challenge or CAPTCHA marks the host ``blocked`` and nothing is requested from it again. The
 outcome of every host is kept in ``outcomes``, so hosts that fail run after run can be blocked too
-(``finder/crawl/state.py`` stores both).
+(``web/fetch/state.py`` stores both).
 """
 
 from __future__ import annotations
@@ -22,10 +22,10 @@ from urllib.parse import urljoin, urlsplit
 
 import httpx
 
-from finder.crawl.blocklist import Blocklist
-from finder.crawl.blocks import detect_challenge
-from finder.crawl.ratelimit import RateLimiter, Sleep
-from finder.crawl.robots import RobotsCache, RobotsFetchRefusedError, RobotsPolicy, RobotsStore
+from web.fetch.blocklist import Blocklist
+from web.fetch.blocks import detect_challenge
+from web.fetch.ratelimit import RateLimiter, Sleep
+from web.fetch.robots import RobotsCache, RobotsFetchRefusedError, RobotsPolicy, RobotsStore
 
 log = logging.getLogger(__name__)
 

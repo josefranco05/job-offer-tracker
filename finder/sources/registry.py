@@ -13,12 +13,12 @@ from collections.abc import Callable
 from datetime import datetime
 from urllib.parse import parse_qs, urlsplit
 
-from finder.crawl.fetcher import Fetcher
 from finder.seeds import AtsName
 from finder.sources.ashby import AshbyAdapter
 from finder.sources.base import BaseAtsAdapter
 from finder.sources.greenhouse import GreenhouseAdapter
 from finder.sources.lever import LeverAdapter
+from web.fetch.fetcher import Fetcher
 
 ADAPTERS: dict[AtsName, type[BaseAtsAdapter]] = {
     "greenhouse": GreenhouseAdapter,

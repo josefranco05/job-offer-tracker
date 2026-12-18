@@ -11,9 +11,8 @@ from typing import Any, ClassVar, Protocol
 import httpx
 from pydantic import ValidationError
 
-from finder.crawl.fetcher import Fetcher, FetchError
 from finder.dedupe import offer_id
-from finder.normalize import (
+from schemas.normalize import (
     canonicalize_url,
     clean_whitespace,
     company_domain_from_url,
@@ -23,7 +22,9 @@ from finder.normalize import (
     normalize_title,
     parse_salary_text,
 )
-from schemas.offer import Eligibility, ExtractionMethod, Offer, Salary, SourceType
+from schemas.offer import Eligibility, ExtractionMethod, Offer, SourceType
+from schemas.posting import RawPosting
+from web.fetch.fetcher import Fetcher, FetchError
 
 log = logging.getLogger(__name__)
 
@@ -65,25 +66,6 @@ class SourceAdapter(Protocol):
     async def fetch_offers(self, slug: str, *, context: BoardContext | None = None) -> list[Offer]:
         """Fetch every open posting on the board, normalized into ``Offer``s."""
         ...
-
-
-@dataclass
-class RawPosting:
-    """ATS fields after adapter-specific unpacking, before normalization."""
-
-    url: str
-    title: str
-    company: str
-    description_html: str | None = None
-    description_text: str | None = None
-    apply_url: str | None = None
-    location_raw: str | None = None
-    remote_hint: str | None = None
-    employment_type: str | None = None
-    salary: Salary | None = None
-    salary_text: str | None = None
-    date_posted: datetime | None = None
-    company_domain: str | None = None
 
 
 def build_offer(

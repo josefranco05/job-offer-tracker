@@ -14,21 +14,13 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from functools import partial
-from http.cookiejar import CookieJar, DefaultCookiePolicy
 from typing import Any
 
-import httpx
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from db.engine import session_scope
 from db.models import CrawlRun
-from finder.config import FinderSettings
-from finder.crawl.blocklist import Blocklist
-from finder.crawl.domains import load_domain_options, rate_overrides
-from finder.crawl.fetcher import Fetcher
-from finder.crawl.ratelimit import RateLimiter
-from finder.crawl.state import DomainState
 from finder.dedupe import dedupe_batch
 from finder.eligibility.classifier import CompanyMemory, classify_offers
 from finder.feeds import make_feed
@@ -59,10 +51,10 @@ from finder.store import (
 )
 from llm.base import CallRecord, CallRecorder, LLMProvider
 from schemas.offer import Offer
+from web.fetch.fetcher import Fetcher
 
 log = logging.getLogger(__name__)
 
-REQUEST_TIMEOUT_SECONDS = 30.0
 DIRECTORY_TTL = timedelta(days=7)
 
 LLM_RUNS = frozenset({"poll_ats", "poll_feeds", "crawl"})
@@ -103,42 +95,6 @@ class DiscoveryReport:
     boards: dict[str, int] = field(default_factory=dict)  # new boards by source
     sites: int = 0
     error: str | None = None
-
-
-@asynccontextmanager
-async def open_fetcher(
-    settings: FinderSettings,
-    *,
-    engine: AsyncEngine | None = None,
-    transport: httpx.AsyncBaseTransport | None = None,
-) -> AsyncIterator[Fetcher]:
-    """The one way out to the network. With an ``engine``, robots.txt files and blocked domains are
-    remembered between runs."""
-    options = load_domain_options(settings.config_dir / "domains.yaml")
-    state = DomainState(engine) if engine is not None else None
-    limits = httpx.Limits(max_connections=settings.max_concurrency)
-    # No cookies: public pages don't need them, and a malformed one would break later requests.
-    no_cookies = CookieJar(DefaultCookiePolicy(allowed_domains=[]))
-    async with httpx.AsyncClient(
-        timeout=REQUEST_TIMEOUT_SECONDS, limits=limits, transport=transport, cookies=no_cookies
-    ) as client:
-        fetcher = Fetcher(
-            client,
-            user_agent=settings.effective_user_agent,
-            rate_limiter=RateLimiter(
-                settings.rate_limit_per_second, overrides=rate_overrides(options)
-            ),
-            blocklist=Blocklist.load(settings.config_dir / "blocklist.txt"),
-            robots_store=state,
-            blocked_hosts=await state.blocked_hosts() if state else (),
-        )
-        try:
-            yield fetcher
-        finally:
-            if state is not None:
-                await state.save_outcomes(
-                    fetcher.outcomes, fetcher.blocked, block_after=settings.block_after_failed_runs
-                )
 
 
 @dataclass

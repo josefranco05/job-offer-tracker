@@ -79,25 +79,14 @@ finder/
   crawl/
     crawler.py           # one site from start to end
     frontier.py          # Postgres-backed URL frontier (SELECT ... FOR UPDATE SKIP LOCKED)
-    fetcher.py           # httpx + robots + rate limit + retries
-    browser.py           # Playwright rendering, under the fetcher's rules
-    blocks.py            # recognizes challenges and login walls
-    state.py             # robots and block status kept in Postgres
-    domains.py           # config/domains.yaml
-    page.py              # a fetched page and its derived views
-    robots.py
-    ratelimit.py
     discovery.py         # career-page discovery, sitemaps, link following
     classify.py          # page type: posting | listing | other
   extract/
-    cascade.py           # runs extractors in order, records method
-    jsonld.py
-    microdata.py
-    llm.py               # trafilatura-cleaned text -> Offer via LLM
+    cascade.py           # runs the shared extractors (web/extract/) in order, records method
+    location.py          # a posting's location when its markup has none
   eligibility/
     rules.py             # regex/patterns, positive + negative signals
     classifier.py        # structured -> rules -> LLM; returns Eligibility
-  normalize.py           # titles, locations, salary, remote type
   dedupe.py
   pipeline.py            # feeds, board discovery, ATS polling
   runs.py                # config + one function per stage; `finder run`
@@ -115,6 +104,26 @@ db/                      # shared by every component (top level, not part of fin
   aio.py                 # event loop that async psycopg can use on Windows
 schemas/                 # shared by every component (top level, not part of finder)
   offer.py               # Offer, Eligibility, Salary (pydantic)
+  posting.py             # RawPosting: a posting's fields before normalization
+  normalize.py           # titles, locations, salary, remote type, URLs (pure)
+web/                     # shared by every component (top level, not part of finder)
+  config.py              # FetchSettings: FINDER_CONTACT_EMAIL, FINDER_RATE_LIMIT_PER_SECOND, ...
+  page.py                # a fetched page and its derived views
+  fetch/
+    factory.py           # open_fetcher(): the one Fetcher a command uses
+    fetcher.py           # httpx + robots + rate limit + retries
+    browser.py           # Playwright rendering, under the fetcher's rules
+    blocks.py            # recognizes challenges and login walls
+    state.py             # robots and block status kept in Postgres
+    domains.py           # config/domains.yaml
+    robots.py
+    ratelimit.py
+    blocklist.py
+  extract/
+    structured.py        # JSON-LD, else microdata
+    jsonld.py
+    microdata.py         # also OpenGraph / <h1> titles
+    llm.py               # trafilatura-cleaned text -> posting fields via LLM
 config/
   blocklist.txt
   domains.yaml           # per-domain overrides (rate, depth, caps, js_required)

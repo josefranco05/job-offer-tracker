@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from finder.crawl.fetcher import Fetcher
 from finder.feeds.base import FeedAdapter
 from finder.feeds.config import FeedName, FeedsConfig
 from finder.feeds.getonbrd import GetOnBoardFeed
@@ -12,6 +11,7 @@ from finder.feeds.jobicy import JobicyFeed
 from finder.feeds.remoteok import RemoteOkFeed
 from finder.feeds.weworkremotely import WeWorkRemotelyFeed
 from finder.sources.base import Clock
+from web.fetch.fetcher import Fetcher
 
 
 def make_feed(

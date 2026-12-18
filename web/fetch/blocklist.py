@@ -1,4 +1,4 @@
-"""Owner-editable domain blocklist (``config/blocklist.txt``, CLAUDE.md §3)."""
+"""Owner-editable domain blocklist (``config/blocklist.txt``, finder/CLAUDE.md §3)."""
 
 from __future__ import annotations
 

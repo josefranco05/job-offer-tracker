@@ -22,7 +22,7 @@ Work only on the component the task is about. Don't change another component's c
 - **PostgreSQL 16** in Docker (`docker compose up -d`, host port **5433**), SQLAlchemy 2.1 async, **one Alembic history** in `migrations/` for all components.
 - **Pydantic v2** for every schema, **Typer** for CLIs (`finder`, `tailor`, ...), settings via pydantic-settings and env vars (see `.env.example`).
 - **LLM**: `/llm/` is the shared provider layer (OpenAI-compatible, DeepSeek by default, strict schemas, per-run budget, every call logged in `llm_calls`). Other components reuse it; don't add another LLM client.
-- **HTTP**: `finder/crawl/fetcher.py` is the only way to fetch web pages. Its rules (robots.txt, blocklist, rate limits, no anti-bot evasion) apply to every component.
+- **HTTP**: `/web/` is the shared web layer: `web/fetch/` is the only way to fetch web pages, and `web/extract/` reads job postings out of them. Its rules (robots.txt, blocklist, rate limits, no anti-bot evasion) apply to every component.
 
 Ask before adding a dependency.
 

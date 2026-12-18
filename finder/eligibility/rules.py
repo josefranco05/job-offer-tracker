@@ -21,7 +21,7 @@ from finder.eligibility.geo import (
     find_places,
     fold,
 )
-from finder.normalize import is_location_phrase
+from schemas.normalize import is_location_phrase
 from schemas.offer import RemoteType, Verdict
 
 MAX_EVIDENCE = 500

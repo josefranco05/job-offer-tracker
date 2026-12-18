@@ -13,7 +13,7 @@ import hashlib
 from collections.abc import Iterable
 from typing import Any
 
-from finder.normalize import clean_whitespace, normalize_company
+from schemas.normalize import clean_whitespace, normalize_company
 from schemas.offer import Eligibility, Offer
 
 # Lower is better.

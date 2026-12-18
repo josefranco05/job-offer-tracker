@@ -19,19 +19,20 @@ from db.engine import create_engine, session_scope
 from db.models import Domain
 from finder import pipeline
 from finder.config import FinderSettings
-from finder.crawl.blocklist import Blocklist
-from finder.crawl.browser import BrowserRenderer
 from finder.crawl.crawler import SiteJob, crawl_sites
-from finder.crawl.domains import DomainOptions, load_domain_options
-from finder.crawl.fetcher import Fetcher
 from finder.feeds.config import FeedName, FeedsConfig, load_feeds
 from finder.freshness import refresh as refresh_offers
-from finder.pipeline import BoardResult, DiscoveryReport, open_fetcher
+from finder.pipeline import BoardResult, DiscoveryReport
 from finder.roles import RoleFilter
 from finder.seeds import ATS_NAMES, AtsName, BoardSeed, Seeds, load_seeds
 from finder.sources.boards import due_boards
 from llm.base import Budget, CallRecorder, LLMProvider
 from llm.openai_compat import provider_from_settings
+from web.fetch.blocklist import Blocklist
+from web.fetch.browser import BrowserRenderer
+from web.fetch.domains import DomainOptions, load_domain_options
+from web.fetch.factory import open_fetcher
+from web.fetch.fetcher import Fetcher
 
 log = logging.getLogger(__name__)
 
@@ -84,7 +85,9 @@ class Context:
 async def open_context(settings: FinderSettings, config: Config) -> AsyncIterator[Context]:
     engine = create_engine(settings.database.url)
     try:
-        async with open_fetcher(settings, engine=engine) as fetcher:
+        async with open_fetcher(
+            settings.fetch, engine=engine, max_connections=settings.max_concurrency
+        ) as fetcher:
             yield Context(
                 settings=settings,
                 config=config,
@@ -243,7 +246,7 @@ async def crawl(run: Context, sites: Sequence[SiteJob]) -> list[BoardResult]:
     if not run.settings.browser:
         return await go(None)
     async with BrowserRenderer(
-        run.fetcher, user_agent=run.settings.effective_user_agent
+        run.fetcher, user_agent=run.settings.fetch.effective_user_agent
     ) as renderer:
         return await go(renderer)
 

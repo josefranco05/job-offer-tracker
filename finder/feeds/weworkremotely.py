@@ -13,13 +13,14 @@ from typing import ClassVar
 from urllib.parse import quote
 from xml.etree import ElementTree
 
-from finder.crawl.fetcher import Fetcher
 from finder.eligibility.geo import find_places
 from finder.feeds.base import BaseFeed
 from finder.feeds.config import WeWorkRemotelyConfig
-from finder.normalize import html_to_text, join_locations
-from finder.sources.base import Clock, RawPosting, SourceError
+from finder.sources.base import Clock, SourceError
+from schemas.normalize import html_to_text, join_locations
 from schemas.offer import Offer
+from schemas.posting import RawPosting
+from web.fetch.fetcher import Fetcher
 
 log = logging.getLogger(__name__)
 

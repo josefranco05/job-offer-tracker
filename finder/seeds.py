@@ -26,7 +26,7 @@ from typing import Annotated, Literal
 import yaml
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator
 
-from finder.normalize import normalize_domain
+from schemas.normalize import normalize_domain
 
 AtsName = Literal["greenhouse", "lever", "ashby"]
 ATS_NAMES: tuple[AtsName, ...] = ("greenhouse", "lever", "ashby")

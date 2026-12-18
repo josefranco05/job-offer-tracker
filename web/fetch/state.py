@@ -1,5 +1,5 @@
 """What is remembered about each host between runs, in the ``domains`` table: robots.txt, block
-status and consecutive failed runs (CLAUDE.md §3)."""
+status and consecutive failed runs (finder/CLAUDE.md §3)."""
 
 from __future__ import annotations
 
@@ -14,8 +14,8 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from db.engine import session_scope
 from db.models import Domain
-from finder.crawl.fetcher import HostOutcome
-from finder.crawl.robots import StoredRobots
+from web.fetch.fetcher import HostOutcome
+from web.fetch.robots import StoredRobots
 
 log = logging.getLogger(__name__)
 

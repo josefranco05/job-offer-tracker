@@ -17,15 +17,16 @@ from urllib.parse import urljoin
 from pydantic import ValidationError
 
 from finder.crawl.discovery import is_posting_url, same_site
-from finder.crawl.page import Page
-from finder.eligibility.classifier import StructuredLocation
-from finder.extract.jsonld import StructuredPosting, extract_jsonld
-from finder.extract.llm import extract_with_llm
-from finder.extract.microdata import extract_microdata, page_location, page_title
-from finder.normalize import canonicalize_url, normalize_company
-from finder.sources.base import RawPosting, build_offer
+from finder.extract.location import page_location
+from finder.sources.base import build_offer
 from llm.base import LLMProvider
+from schemas.normalize import canonicalize_url, normalize_company
 from schemas.offer import ExtractionMethod, Offer
+from schemas.posting import RawPosting
+from web.extract.jsonld import StructuredLocation, StructuredPosting
+from web.extract.llm import extract_with_llm
+from web.extract.microdata import page_title
+from web.page import Page
 
 log = logging.getLogger(__name__)
 
@@ -49,12 +50,6 @@ class Extracted:
     offer: Offer
     location: StructuredLocation | None  # for the eligibility stage
     expired: bool = False
-
-
-def structured_postings(page: Page) -> tuple[ExtractionMethod, list[StructuredPosting]]:
-    if found := extract_jsonld(page):
-        return "jsonld", found
-    return "microdata", extract_microdata(page)
 
 
 def _squash(name: str) -> str:

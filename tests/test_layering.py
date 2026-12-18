@@ -1,7 +1,7 @@
 """Import rules between packages.
 
-Shared packages (``db``, ``schemas``, ``llm``) are used by every component, so they import none of
-them. Components don't import each other: what two of them need goes in a shared package.
+Shared packages (``db``, ``schemas``, ``llm``, ``web``) are used by every component, so they import
+none of them. Components don't import each other: what two of them need goes in a shared package.
 """
 
 from __future__ import annotations
@@ -13,7 +13,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 COMPONENTS = {"finder", "tailor", "scorer"}
-SHARED = {"db", "schemas", "llm"}
+SHARED = {"db", "schemas", "llm", "web"}
 OURS = COMPONENTS | SHARED
 
 # Package -> the packages of ours it may import (besides itself).
@@ -21,6 +21,8 @@ ALLOWED: dict[str, set[str]] = {
     "schemas": set(),
     "llm": set(),
     "db": {"schemas"},
+    # The fetcher remembers hosts in the database; the last extractor asks the LLM.
+    "web": {"db", "schemas", "llm"},
     "finder": SHARED,
     "tailor": SHARED,
 }

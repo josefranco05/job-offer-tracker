@@ -11,8 +11,8 @@ import pytest
 import respx
 from fakes import FakeClock, load_page, make_fetcher
 
-from finder.crawl.browser import BrowserRenderer
-from finder.crawl.fetcher import BlockedError, Fetcher, FetchError, SkippedError
+from web.fetch.browser import BrowserRenderer
+from web.fetch.fetcher import BlockedError, Fetcher, FetchError, SkippedError
 
 URL = "https://acme.com/careers"
 

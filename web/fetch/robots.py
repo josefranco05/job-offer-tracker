@@ -1,4 +1,4 @@
-"""robots.txt handling (CLAUDE.md §3, fixed rule 1), cached per host with a TTL.
+"""robots.txt handling (finder/CLAUDE.md §3, fixed rule 1), cached per host with a TTL.
 
 Rules are matched as RFC 9309 says: groups for the same agent are merged, the longest matching path
 wins, ``Allow`` wins ties, and ``*`` / ``$`` are honored. (``urllib.robotparser`` takes the first

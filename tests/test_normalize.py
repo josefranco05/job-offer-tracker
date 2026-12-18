@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from finder.normalize import (
+from schemas.normalize import (
     canonicalize_url,
     company_domain_from_url,
     html_to_text,

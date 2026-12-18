@@ -7,7 +7,7 @@ from functools import cached_property
 import trafilatura
 from selectolax.lexbor import LexborHTMLParser, LexborNode
 
-from finder.normalize import clean_whitespace, html_to_text
+from schemas.normalize import clean_whitespace, html_to_text
 
 MAX_HTML_CHARS = 3_000_000
 

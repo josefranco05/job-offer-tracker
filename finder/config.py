@@ -10,14 +10,9 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from db.config import DatabaseSettings
 from llm.config import LLMSettings
+from web.config import FetchSettings
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-
-# A normal browser-like UA. ``FinderSettings.effective_user_agent`` appends the contact token.
-DEFAULT_BROWSER_UA = (
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-    "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
-)
 
 
 class FinderSettings(BaseSettings):
@@ -35,15 +30,15 @@ class FinderSettings(BaseSettings):
     # Loaded on its own from ``FINDER_LLM_*``: the LLM layer is shared with the other components.
     llm: LLMSettings = Field(default_factory=LLMSettings)
 
-    contact_email: str | None = None
-    user_agent: str | None = None
+    # Loaded on its own from ``FINDER_CONTACT_EMAIL``, ``FINDER_USER_AGENT``,
+    # ``FINDER_RATE_LIMIT_PER_SECOND``, ...: the fetcher is shared with the other components.
+    fetch: FetchSettings = Field(default_factory=FetchSettings)
 
     # Crawl defaults from CLAUDE.md §3. Per-domain overrides live in config/domains.yaml.
-    rate_limit_per_second: float = Field(default=1.0, gt=0)
+    # Also the cap on connections and on LLM calls in flight.
     max_concurrency: int = Field(default=10, ge=1)
     max_depth: int = Field(default=3, ge=0)
     max_pages_per_domain: int = Field(default=200, ge=1)
-    block_after_failed_runs: int = Field(default=3, ge=1)
     deprioritize_after_runs: int = Field(default=5, ge=1)
 
     # Company sites crawled per run, and the page cap for those from the directory. A few pages are
@@ -56,17 +51,10 @@ class FinderSettings(BaseSettings):
     # Discovered ATS boards polled per run. Each ATS gets 1 request/second, so 900 take ~5 minutes.
     max_boards_per_run: int = Field(default=900, ge=0)
 
+    # DECISION: FetchSettings reads FINDER_CONFIG_DIR too (for blocklist.txt and domains.yaml).
+    # Both default to config/, so one variable moves every config file, as before.
     config_dir: Path = PROJECT_ROOT / "config"
     log_level: str = "INFO"
-
-    @property
-    def effective_user_agent(self) -> str:
-        """The User-Agent sent on every request: the override if set, else browser UA + contact."""
-        if self.user_agent:
-            return self.user_agent
-        if self.contact_email:
-            return f"{DEFAULT_BROWSER_UA} (+contact: {self.contact_email})"
-        return DEFAULT_BROWSER_UA
 
 
 @lru_cache(maxsize=1)

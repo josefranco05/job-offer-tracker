@@ -1,4 +1,4 @@
-"""JavaScript-rendered pages through Playwright (CLAUDE.md §7.3).
+"""JavaScript-rendered pages through Playwright (finder/CLAUDE.md §7.3).
 
 The browser obeys the same rules as every other request: blocklist, robots.txt, rate limit, and a
 challenge blocks the host. It's a plain headless Chromium sending our own User-Agent: no stealth
@@ -20,8 +20,8 @@ from urllib.parse import urlsplit
 
 import httpx
 
-from finder.crawl.blocks import detect_challenge, detect_login_wall
-from finder.crawl.fetcher import Fetcher, FetchError, SkippedError
+from web.fetch.blocks import detect_challenge, detect_login_wall
+from web.fetch.fetcher import Fetcher, FetchError, SkippedError
 
 if TYPE_CHECKING:
     from playwright.sync_api import Browser, Playwright, Request, Response, Route
