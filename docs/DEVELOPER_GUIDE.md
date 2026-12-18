@@ -89,7 +89,7 @@ ARCHITECTURE.md §2.3 has the full module map. This section covers how the piece
 |---|---|
 | `finder/cli.py` | Typer commands. Thin: parse options, call `runs.py`, print tables. Heavy modules are imported inside the commands to keep `--help` fast. |
 | `finder/runs.py` | Loads `config/`, opens a `Context` (database engine, fetcher, LLM budget), and has one function per stage. `run_everything()` is `finder run`. |
-| `finder/pipeline.py` | The stage bodies: `poll_feeds()`, `discover_boards()`, `poll_ats()`, `open_fetcher()`, and the `crawl_runs` bookkeeping. |
+| `finder/pipeline.py` | The stage bodies: `poll_feeds()`, `discover_boards()`, `poll_ats()`, and the `crawl_runs` bookkeeping. |
 | `tailor/cli.py` | Typer commands for the tailor. Thin like finder's: database access goes through `_db()`, which turns connection and schema errors into one message. |
 | `tailor/make.py` | `make_cv()` (the whole pipeline for one offer), `render_draft()`, `open_providers()` (LLM providers, budget and call logging). |
 
@@ -100,7 +100,7 @@ ARCHITECTURE.md §2.3 has the full module map. This section covers how the piece
 ```
 adapter.fetch_offers()          finder/feeds/*.py, finder/sources/{greenhouse,lever,ashby}.py
   └ parse_*(record) → RawPosting      pure, one per source
-  └ build_offer(raw) → Offer          finder/sources/base.py: normalization happens here
+  └ build_offer(raw) → Offer          finder/sources/base.py; normalization is schemas/normalize.py
 role filter                     finder/roles.py
 classify_offers()               finder/eligibility/classifier.py
 dedupe_batch() / collapse_clones()    finder/dedupe.py
@@ -113,35 +113,44 @@ upsert_offers()                 finder/store.py
 crawler.py      one site: frontier → fetch → (ATS found? hand the board to poll-ats)
 classify.py     posting | listing | other
 discovery.py    which links to follow, sitemaps
-extract/        cascade: JSON-LD → microdata → page text → LLM, then build_offer()
+extract/        cascade over web/extract/: JSON-LD → microdata → page text → LLM, then build_offer()
                 then the same role filter → eligibility → dedupe → store as above
 ```
 
 ### 3.3 Every request goes through the fetcher
 
-`finder/crawl/fetcher.py` is the only way out to the network: feeds, ATS APIs, robots.txt,
-sitemaps and pages all use it. It enforces the blocklist, robots.txt, rate limits, retries with
-backoff and `Retry-After`, and redirect checks, and `blocks.py` detects challenges and login
-walls. Playwright (`browser.py`) is driven under the same rules.
+`web/fetch/fetcher.py` (shared, top level) is the only way out to the network, for every
+component: feeds, ATS APIs, robots.txt, sitemaps, crawled pages and the tailor's `--url` all use
+it. It enforces the blocklist, robots.txt, rate limits, retries with backoff and `Retry-After`,
+and redirect checks, and `blocks.py` detects challenges and login walls. Playwright (`browser.py`)
+is driven under the same rules.
 
-**Never create your own `httpx` client** to reach a site: it would bypass every rule in CLAUDE.md
-§3. Take a `Fetcher` as a constructor argument instead (and in tests, build one with
-`make_fetcher`).
+Open one with `web.fetch.factory.open_fetcher(settings.fetch, engine=engine)`: with an engine,
+robots.txt files and blocked hosts are shared through the `domains` table, so a host the finder
+found blocked is blocked for the tailor too. Its settings are `FetchSettings` (`web/config.py`),
+nested as `FinderSettings.fetch` and `TailorSettings.fetch`; the env vars keep their `FINDER_`
+names.
+
+**Never create your own `httpx` client** to reach a site: it would bypass every rule in
+finder/CLAUDE.md §3. Take a `Fetcher` as a constructor argument instead (and in tests, build one
+with `make_fetcher`).
 
 ### 3.4 Models
 
 - `schemas/offer.py` (top level, shared): Pydantic `Offer`, `Eligibility`, `Salary`, plus the
   `Literal` types (`Verdict`, `RemoteType`, ...) that also define the database CHECK constraints.
+- `schemas/posting.py`: `RawPosting`, a posting's fields before normalization, from any source.
+  `schemas/normalize.py` holds the pure normalization functions.
 - `db/models.py` (top level, shared): SQLAlchemy 2.0 tables for every component. Enumerations are
   `TEXT + CHECK`, not Postgres enums. Engine and sessions are in `db/engine.py`.
-- `schemas/`, `db/` and `llm/` never import from a component; `db` may import `schemas`.
-  `tests/test_layering.py` enforces this.
+- `schemas/`, `db/`, `llm/` and `web/` never import from a component; `db` may import `schemas`,
+  and `web` may import `db`, `schemas` and `llm`. `tests/test_layering.py` enforces this.
 - `finder/store.py`: converts between rows and models, and handles upserts and merges.
 
 ### 3.5 Where the judgment calls are
 
 ```bash
-grep -rn "DECISION:" finder tailor llm db schemas
+grep -rn "DECISION:" finder tailor llm db schemas web
 ```
 
 There are about 40 of these comments. Read the ones in a module before you change it: they explain
@@ -151,6 +160,7 @@ behavior that would otherwise look like a bug.
 
 ```
 posting_from_db / posting_from_file     tailor/offer.py      (db.convert.row_to_offer)
+posting_from_url                        tailor/offer_url.py  stored offer, else web.fetch + web.extract
 analyze()        tailor_analyze, cached  tailor/analyze.py    keep_verbatim() drops what isn't in the posting
 select_facts()   deterministic           tailor/select.py     musts, nice-to-haves, recency, scope
 write_content()  tailor_write + 1 retry  tailor/write.py      only given IDs; then drop_invalid(), complete()
@@ -193,7 +203,7 @@ uv run pytest -q
 | Tool | Config (in `pyproject.toml`) |
 |---|---|
 | ruff | line length 100; rules `E W F I B UP SIM RUF ASYNC PL N`; tests may use magic numbers and Unicode dashes. Markdown isn't formatted. |
-| mypy | **strict** on `finder/`, `tailor/`, `llm/`, `db/` and `schemas/`, also checks `tests/` and `migrations/`; Pydantic plugin on. `tests/tailor/conftest.py` is excluded (mypy sees two modules named `conftest`); pytest still loads it. |
+| mypy | **strict** on `finder/`, `tailor/`, `llm/`, `db/`, `schemas/` and `web/`, also checks `tests/` and `migrations/`; Pydantic plugin on. `tests/tailor/conftest.py` is excluded (mypy sees two modules named `conftest`); pytest still loads it. |
 | pytest | `asyncio_mode = "auto"` (no `@pytest.mark.asyncio` needed); one session event loop. |
 
 ### Running parts of the test suite
@@ -341,7 +351,7 @@ Canada)", Spanish phrasing, "anywhere" used in a product sentence).
 
 ### Typing
 
-- `mypy --strict` must pass on `finder/`, `tailor/`, `llm/`, `db/` and `schemas/`. No bare `Any` in public signatures unless it's real JSON.
+- `mypy --strict` must pass on `finder/`, `tailor/`, `llm/`, `db/`, `schemas/` and `web/`. No bare `Any` in public signatures unless it's real JSON.
 - For an error that only Pylance (VS Code) reports and mypy doesn't, use
   `# pyright: ignore[<rule>]`. A bare `# type: ignore` fails strict mypy as an unused ignore.
 
@@ -361,9 +371,11 @@ Use short snake_case reasons; people grep the logs for them.
 - Finder's settings live in `finder/config.py` (`FinderSettings`, pydantic-settings, `FINDER_`
   prefix, reads `.env`). Get them with `get_settings()`. The LLM settings are `LLMSettings` in
   `llm/config.py` (`FINDER_LLM_` prefix), nested as `FinderSettings.llm`; the database URL is
-  `DatabaseSettings` in `db/config.py` (`FINDER_DATABASE_URL`), nested as `FinderSettings.database`.
+  `DatabaseSettings` in `db/config.py` (`FINDER_DATABASE_URL`), nested as `FinderSettings.database`;
+  the fetch settings (contact email, User-Agent, rate limit, blocking, config folder) are
+  `FetchSettings` in `web/config.py`, nested as `FinderSettings.fetch`.
 - The tailor's settings are `TailorSettings` in `tailor/config.py` (`TAILOR_` prefix), with the
-  same nested `database` and `llm`.
+  same nested `database`, `llm` and `fetch`.
 - A new setting also goes in `.env.example` (with no real value) and in the settings table of
   USER_GUIDE.md.
 - Secrets are only ever in env vars. Never commit `.env`, never log a secret (`llm_api_key` is a
@@ -509,7 +521,7 @@ New `Literal` values in `schemas/offer.py` change CHECK constraints, so they nee
 - **Windows and async psycopg** need a selector event loop. Always use `db.aio.run()` /
   `aio.loop_factory`; the CLI, Alembic and tests already do. A bare `asyncio.run()` fails on
   Windows.
-- **Playwright runs on its own thread** (`crawl/browser.py`), because it needs subprocesses, which
+- **Playwright runs on its own thread** (`web/fetch/browser.py`), because it needs subprocesses, which
   the selector loop can't start on Windows.
 - **`fold()` turns newlines into spaces.** `eligibility/geo.fold()` lowercases and strips accents
   while keeping offsets, but every newline becomes a space, so line-anchored patterns stop
@@ -548,6 +560,6 @@ New `Literal` values in `schemas/offer.py` change CHECK constraints, so they nee
 - [ ] No new dependency without approval; `uv.lock` committed with `pyproject.toml`.
 - [ ] Schema changes have a reviewed Alembic migration.
 - [ ] No secrets, `.env` or personal data committed; nothing under `profile/` or `out/`.
-- [ ] Components import only `db`, `schemas` and `llm`, never each other.
+- [ ] Components import only `db`, `schemas`, `llm` and `web`, never each other.
 - [ ] CHANGELOG.md updated; ARCHITECTURE.md / USER_GUIDE.md updated if structure or user-facing
       behavior changed.

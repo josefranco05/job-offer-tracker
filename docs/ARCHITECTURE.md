@@ -5,7 +5,7 @@ offers, normalizes them into one schema, decides whether a Colombia-based remote
 apply, deduplicates them and stores them in Postgres.
 
 The **tailor** is the second component: for one offer the owner picks, it builds a truthful,
-ATS-friendly CV from the owner's master profile (§4.5). The two share `db/`, `schemas/` and `llm/`
+ATS-friendly CV from the owner's master profile (§4.5). The two share `db/`, `schemas/`, `llm/` and `web/`
 and never import each other.
 
 Guiding principle for the finder: **signal over volume**. An offer the owner can't apply to is noise; when in
@@ -28,8 +28,8 @@ eligible offers. No company names are needed beforehand: `seeds.yaml` only holds
 | ATS boards | Complete, structured job lists. Boards are found from feed offers, a public directory of remote companies and career pages |
 | Company sites | Few offers of their own; mainly they reveal which ATS a company uses |
 
-**Tailor:** milestones 1–6 of `tailor/CLAUDE.md` are done, plus the cover note from milestone 7.
-URL input (also milestone 7) waits for a decision on where the fetcher and extraction should live.
+**Tailor:** all seven milestones of `tailor/CLAUDE.md` are done, URL input included: the fetcher
+and extraction moved from `finder` to the shared `web/` package so both components use them.
 
 The LLM step is written and tested against a fake, but has not yet run against the real DeepSeek
 API. It stays off until `FINDER_LLM_API_KEY` and `FINDER_LLM_MODEL` are set.
@@ -54,7 +54,7 @@ flowchart LR
 ```
 
 Each stage is also a command of its own, and one failing doesn't stop the next. Every request of
-every stage goes through `crawl/fetcher.py`.
+every stage goes through `web/fetch/fetcher.py`.
 
 ### 2.2 From a page or API record to a stored offer
 
@@ -79,17 +79,15 @@ flowchart LR
 | `finder/cli.py` | Typer app; commands from CLAUDE.md §8. Heavy imports are lazy. |
 | `finder/runs.py` | Loads `config/`, opens database + fetcher, one function per stage, `finder run`. |
 | `finder/config.py` | `FinderSettings` (pydantic-settings), env vars prefixed `FINDER_`, `.env` support. |
-| `finder/pipeline.py` | `poll_feeds()`, `discover_boards()`, `poll_ats()`, `open_fetcher()`, `crawl_runs` bookkeeping. |
+| `finder/pipeline.py` | `poll_feeds()`, `discover_boards()`, `poll_ats()`, `crawl_runs` bookkeeping. |
 | `finder/roles.py` | Target-role title filter (`config/roles.yaml`). |
 | `finder/feeds/` | One module per job feed. |
 | `finder/sources/` | One adapter per ATS; `base.py` holds the protocol and `build_offer()`; `registry.py` recognizes ATS URLs and embeds. |
 | `finder/sources/boards.py`, `directory.py` | Finding boards and sites, slug guesses, when to poll each board. |
-| `finder/crawl/fetcher.py` | Every outbound request: blocklist → robots.txt → rate limit → GET + retries. With `blocks.py` (challenges, login walls), `robots.py`, `ratelimit.py`, `state.py` (what is remembered per host). |
-| `finder/crawl/crawler.py` | One site from start to end. With `frontier.py` (URL queue), `discovery.py` (which links matter, sitemaps), `classify.py` (page type), `browser.py` (Playwright). |
-| `finder/extract/` | JSON-LD, microdata, page text and LLM extractors, and the cascade over them. |
+| `finder/crawl/crawler.py` | One site from start to end. With `frontier.py` (URL queue), `discovery.py` (which links matter, sitemaps), `classify.py` (page type). |
+| `finder/extract/` | `cascade.py` runs the shared extractors in order and builds offers; `location.py` finds a posting's location when its markup has none. |
 | `finder/freshness.py` | Closes feed offers whose page is gone and anything unseen for 45 days. |
 | `finder/stats.py` | Read-only queries behind `stats` and `explain`. |
-| `finder/normalize.py` | Pure functions: titles/seniority, companies/domains, canonical URLs, remote type, employment type, salary, dates. |
 | `finder/eligibility/geo.py` | Place names → ISO/region codes; does an area include Colombia? |
 | `finder/eligibility/rules.py` | Signals from the location field, title and description (pure). |
 | `finder/eligibility/classifier.py` | Precedence, company memory, LLM prompt, `classify_offers()`. |
@@ -97,14 +95,15 @@ flowchart LR
 | `finder/dedupe.py` | `offer_id`, `fingerprint`, `merge`, `dedupe_batch`, `collapse_clones` (one job posted once per city). |
 | `finder/store.py` | `ensure_company`, `upsert_offers`, `query_offers`, row ↔ model mapping. |
 | `finder/seeds.py` | Load/validate/write `config/seeds.yaml`. |
-| `schemas/` (top level) | Shared Pydantic schemas: `Offer`, `Eligibility`, `Salary` and their `Literal` types (finder/CLAUDE.md §6). Imports nothing of ours. |
+| `schemas/` (top level) | Shared schemas: `Offer`, `Eligibility`, `Salary` and their `Literal` types (finder/CLAUDE.md §6), `RawPosting` (`posting.py`, a posting before normalization), and `normalize.py` (pure functions: titles/seniority, companies/domains, canonical URLs, remote type, employment type, salary, dates). Imports nothing of ours. |
+| `web/` (top level) | Shared web layer, imports only `db`, `schemas` and `llm`. `fetch/fetcher.py`: every outbound request, blocklist → robots.txt → rate limit → GET + retries, with `blocks.py` (challenges, login walls), `robots.py`, `ratelimit.py`, `state.py` (what is remembered per host, in `domains`), `browser.py` (Playwright), `domains.py` (`config/domains.yaml`) and `factory.py` (`open_fetcher()`). `page.py`: a fetched page. `extract/`: JSON-LD, microdata and LLM extractors. `config.py`: `FetchSettings` (`FINDER_CONTACT_EMAIL`, `FINDER_RATE_LIMIT_PER_SECOND`, ...), nested as `FinderSettings.fetch` and `TailorSettings.fetch`. |
 | `db/` (top level) | Shared database layer: `models.py` (every SQLAlchemy table), `engine.py` (`create_engine()`, `session_scope()`), `config.py` (`DatabaseSettings`, `FINDER_DATABASE_URL`, nested as `FinderSettings.database`), `aio.py` (event-loop factory: selector loop on Windows, required by async psycopg). Imports only `schemas`. |
 | `finder/log.py` | JSON log formatter: `log.info("skip", extra={"reason": ...})`. |
 | `schemas/profile.py`, `schemas/analysis.py` | The master profile schema and `OfferAnalysis`, shared because the scorer will read them too. |
 | `db/convert.py` | `row_to_offer()`: an `offers` row → `schemas.Offer`. Used by finder and tailor. |
 | `tailor/cli.py`, `tailor/make.py` | Tailor commands; `make_cv()` runs the pipeline for one offer, `render_draft()` the render + ATS check. |
 | `tailor/profile.py`, `tailor/text.py` | Load and check the master profile, build the `ProfileIndex` (aliases, recency). Text helpers: `fold`, number and unit parsing, technology matching. |
-| `tailor/offer.py`, `tailor/analyze.py` | Offer from the DB or a file; `tailor_analyze` with verbatim filtering and caching. |
+| `tailor/offer.py`, `tailor/offer_url.py`, `tailor/analyze.py` | Offer from the DB, a file or a URL (read through `web/`); `tailor_analyze` with verbatim filtering and caching. |
 | `tailor/select.py`, `tailor/write.py` | Deterministic fact selection; `tailor_write` with one retry, then drop what's still invalid. Cover note. |
 | `tailor/validate.py`, `tailor/review.py` | The deterministic validator (errors and warnings) and the `tailor_check` review (warnings only). |
 | `tailor/coverage.py`, `tailor/draft.py` | Coverage report; `Draft` model and its YAML round-trip. |
@@ -428,7 +427,7 @@ flowchart TD
 
 - **Crawling rules are fixed**: always respect robots.txt and the blocklist; no anti-bot evasion,
   no proxies, no login walls. They apply to the ATS APIs too.
-- **Normalization is pure** (`normalize.py`), so it's table-tested without I/O:
+- **Normalization is pure** (`schemas/normalize.py`), so it's table-tested without I/O:
   - Titles: seniority is split off (`"Sr. Backend Engineer (Remote - LATAM)"` →
     `backend engineer`, `senior`). A segment is stripped only if it's *entirely* a location;
     "Global Payments" stays. "Semi Senior"/"SSR" → `mid`.
@@ -442,7 +441,7 @@ flowchart TD
 
 ```mermaid
 flowchart LR
-    O["offer<br/>DB id or --file"] --> A["analyze<br/>tailor_analyze, cached"]
+    O["offer<br/>DB id, --file or --url"] --> A["analyze<br/>tailor_analyze, cached"]
     A --> S["select<br/>deterministic"]
     P[("master profile<br/>profile/master.yaml")] --> S
     S --> W["write<br/>tailor_write, 1 retry"]
@@ -458,6 +457,9 @@ flowchart LR
   deterministic validator decides: numbers must be in the cited facts' metrics, technologies in
   the profile (and, in a bullet, in the cited facts), verbs no stronger than the facts' scope,
   companies and titles from the profile. The `tailor_check` LLM review can only add warnings.
+- **Input.** A URL the finder already stored is read from `offers`, with its ID. Any other URL is
+  fetched once through `web/fetch` (robots.txt, blocklist, rate limit, blocked hosts) and read by
+  `web/extract`: JSON-LD or microdata, then the page's title and text, then the LLM (`extract`).
 - **Analysis** keeps only requirements quoted in the posting and is cached in `offer_analyses`.
   The offer's wording reaches the CV only through aliases in the profile.
 - **Selection** is pure: requirement skills → profile skills via the alias index, then facts scored
@@ -522,7 +524,7 @@ database/user/password `finder`. The `finder_test` database is wiped by the test
 | `finder stats` | Yield per source, boards, sites, LLM cost, blocked domains, recent runs. |
 | `finder explain <id>` | Why an offer got its verdict, and how it was extracted. |
 | `tailor profile validate` / `profile stats` | Check the master profile; counts of roles, facts, skills. |
-| `tailor make <id>` / `--file posting.txt --company X` | Draft CV, coverage report and (if valid) PDF in `out/<date>_<company>_<title>/`. Options: `--lang`, `--pages`, `--cover-note`, `--no-review`, `--no-render`. |
+| `tailor make <id>` / `--file posting.txt --company X` / `--url URL` | Draft CV, coverage report and (if valid) PDF in `out/<date>_<company>_<title>/`. Options: `--lang`, `--pages`, `--cover-note`, `--no-review`, `--no-render`. |
 | `tailor check <draft.yaml> [--llm]` | Validate a hand-edited draft. |
 | `tailor render <draft.yaml>` | Validate, render, ATS check. |
 | `tailor approve <draft.yaml>` / `list [--status]` / `open <id>` | Workflow: mark approved, list CVs, open the latest PDF for an offer. |
@@ -570,5 +572,5 @@ uv run mypy                   # strict on every package
 - **Pylance vs mypy**: for errors only Pylance reports, use
   `# pyright: ignore[<rule>]`; a bare `# type: ignore` fails strict mypy as "unused".
 - **The schema is out of date** after an update: run `uv run alembic upgrade head`.
-- **Playwright runs on its own thread** (`crawl/browser.py`): it needs subprocesses, which the selector
+- **Playwright runs on its own thread** (`web/fetch/browser.py`): it needs subprocesses, which the selector
   loop doesn't support on Windows.

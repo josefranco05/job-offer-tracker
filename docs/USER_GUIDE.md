@@ -693,8 +693,16 @@ problem is, never your text.
 
 ```bash
 uv run tailor make <offer_id>                                  # an offer the finder stored
+uv run tailor make --url https://jobs.example.com/acme/123     # the posting's web page
 uv run tailor make --file posting.txt --company "Acme" --title "Senior Backend Engineer"
 ```
+
+With `--url`, a page the finder already stored is read from the database, so the CV is linked to
+that offer. Any other page is fetched once, under the same rules as the finder: robots.txt, the
+blocklist, the rate limit, and sites the finder found blocked are refused. The tailor reads the
+page's job-posting markup first, then its title and text, and asks the LLM only if those aren't
+enough. `--company` and `--title` override what the page says. Pages that only show content with
+JavaScript can't be read: copy the posting's text into a file and use `--file`.
 
 | Option | |
 |---|---|
@@ -758,6 +766,10 @@ after approving it, render it again: the CV goes back to `draft` until you appro
 | `TAILOR_MAX_LLM_CALLS` | `20` | LLM requests per command, retries included. |
 | `TAILOR_LOG_LEVEL` | `WARNING` | Logs show ids, counts and reasons, never CV or profile text. |
 
+`tailor make --url` also uses the finder's fetch settings: `FINDER_CONTACT_EMAIL`,
+`FINDER_USER_AGENT`, `FINDER_RATE_LIMIT_PER_SECOND` and the blocklist in `FINDER_CONFIG_DIR`
+(§6).
+
 ### 11.6 Troubleshooting
 
 - **"No LLM configured"**: set `FINDER_LLM_API_KEY` and `FINDER_LLM_MODEL` in `.env`.
@@ -767,3 +779,8 @@ after approving it, render it again: the CV goes back to `draft` until you appro
 - **"The draft changed since its PDF was rendered"**: run `tailor render` before `approve`.
 - **"Database error. Is it running ... and migrated ...?"**: start Docker Desktop and run
   `docker compose up -d`, then `uv run alembic upgrade head`.
+- **"couldn't fetch ... (robots_disallow / blocklist / blocked_before)"**: the site doesn't allow
+  robots there, is on your blocklist, or blocked the finder before. The tool won't get around
+  that: copy the posting into a file and use `--file`.
+- **"couldn't read a job posting at ..."**: the page probably needs JavaScript, or doesn't name
+  the company. Use `--file`, with `--company`.

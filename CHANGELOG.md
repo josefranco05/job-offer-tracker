@@ -2,14 +2,46 @@
 
 # Tailor
 
+## Milestone 7 — URL input (2026-12-18)
+
+- `tailor make --url URL`. A URL the finder already stored (tracking parameters ignored) is read
+  from `offers`, so the CV is linked to that offer. Any other page is fetched once through the
+  shared `web/` package, under the same rules as the finder: robots.txt, blocklist, rate limit,
+  and hosts the finder found blocked are refused.
+- The page is read from its JSON-LD or microdata, then its `<h1>` and text, then the LLM (purpose
+  `extract`, logged and counted against `TAILOR_MAX_LLM_CALLS`). The company never comes from the
+  site's name, which on ATS-hosted pages is the ATS. `--company` and `--title` override the page.
+- Pages that need JavaScript, listings and very short pages are refused, with a hint to use
+  `--file`.
+
 ## Milestone 7 — Cover note (2026-12-18)
 
 - `tailor make --cover-note` also writes `cover_note.md`: 120–180 words, each paragraph with its
   source fact IDs, checked by the same validator as the CV. Paragraphs that fail are dropped and
   listed in `coverage.md`.
-- **Not done: URL input.** The fetcher and extraction live in `finder`, and `tailor` may not import
-  them. Waiting for the owner's choice: move them to a shared package, or add the offer through
-  `finder` first.
+
+# Web (shared)
+
+## Extracted from finder (2026-12-18)
+
+- The fetcher and the posting extractors moved from `finder` to the top-level `web/` package, so
+  every component reads web pages under the same rules:
+  - `web/fetch/`: `fetcher.py`, `robots.py`, `ratelimit.py`, `blocklist.py`, `blocks.py`,
+    `browser.py`, `state.py`, `domains.py` (were in `finder/crawl/`), and `factory.py` with
+    `open_fetcher()` (was in `finder/pipeline.py`).
+  - `web/page.py` (was `finder/crawl/page.py`).
+  - `web/extract/`: `jsonld.py`, `microdata.py`, `llm.py` (were in `finder/extract/`), and
+    `structured.py` with `structured_postings()` (was in the cascade).
+  - `web/config.py`: `FetchSettings`, nested as `FinderSettings.fetch` (`contact_email`,
+    `user_agent`, `rate_limit_per_second`, `block_after_failed_runs` moved there). The env vars
+    are unchanged.
+- Moved with them, because the extractors need them: `finder/normalize.py` → `schemas/normalize.py`,
+  `RawPosting` → `schemas/posting.py`, `StructuredLocation` → `web/extract/jsonld.py`.
+- Stays in finder: the crawler, frontier, discovery, page classification and the extraction
+  cascade. `page_location()` moved to `finder/extract/location.py`, since it uses finder's place
+  names.
+- `tests/test_layering.py`: `web` may import `db`, `schemas` and `llm`, and no component.
+- Finder's behavior is unchanged.
 
 ## Milestone 6 — Spanish and polish (2026-12-18)
 
