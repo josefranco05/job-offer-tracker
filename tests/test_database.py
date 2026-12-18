@@ -15,8 +15,9 @@ from sqlalchemy import CheckConstraint, Connection, inspect, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from finder.models import database as db
-from finder.models.offer import ExtractionMethod, Offer, RemoteType, SourceType, Verdict
+from db.engine import session_scope
+from db.models import Base, Domain
+from schemas.offer import ExtractionMethod, Offer, RemoteType, SourceType, Verdict
 
 EXPECTED_TABLES = {
     "offers",
@@ -30,14 +31,14 @@ EXPECTED_TABLES = {
 
 
 def _check_sql(table: str, name: str) -> str:
-    for c in db.Base.metadata.tables[table].constraints:
+    for c in Base.metadata.tables[table].constraints:
         if isinstance(c, CheckConstraint) and c.name == f"ck_{table}_{name}":
             return str(c.sqltext)
     raise AssertionError(f"no check constraint {name} on {table}")
 
 
 def test_all_tables_declared() -> None:
-    assert set(db.Base.metadata.tables) == EXPECTED_TABLES
+    assert set(Base.metadata.tables) == EXPECTED_TABLES
 
 
 @pytest.mark.parametrize(
@@ -55,7 +56,7 @@ def test_offer_check_constraints_follow_pydantic_literals(column: str, literal: 
 
 
 def test_offers_flat_columns_cover_offer_model() -> None:
-    cols = set(db.Base.metadata.tables["offers"].c.keys())
+    cols = set(Base.metadata.tables["offers"].c.keys())
     nested = {"salary", "eligibility"}
     for field in set(Offer.model_fields) - nested:
         assert field in cols, field
@@ -74,7 +75,7 @@ def test_offline_migration_creates_every_table_and_index(alembic_config: Config)
     with redirect_stdout(buf):
         command.upgrade(alembic_config, "head", sql=True)
     sql = buf.getvalue()
-    for table in db.Base.metadata.sorted_tables:
+    for table in Base.metadata.sorted_tables:
         assert f"CREATE TABLE {table.name} (" in sql
         for index in table.indexes:
             assert f"INDEX {index.name} ON {table.name}" in sql
@@ -85,7 +86,7 @@ def test_offline_migration_creates_every_table_and_index(alembic_config: Config)
 
 def _drift(conn: Connection) -> list[Any]:
     ctx = MigrationContext.configure(conn, opts={"compare_type": True})
-    return list(compare_metadata(ctx, db.Base.metadata))
+    return list(compare_metadata(ctx, Base.metadata))
 
 
 async def _reset(engine: AsyncEngine) -> None:
@@ -118,11 +119,11 @@ async def test_check_constraint_enforced_in_db(
 ) -> None:
     await _reset(db_engine)
     await asyncio.to_thread(command.upgrade, alembic_config, "head")
-    async with db.session_scope(db_engine) as session:
-        session.add(db.Domain(domain="example.com"))
+    async with session_scope(db_engine) as session:
+        session.add(Domain(domain="example.com"))
     with pytest.raises(IntegrityError):
-        async with db.session_scope(db_engine) as session:
-            session.add(db.Domain(domain="bad.example", status="maybe"))
+        async with session_scope(db_engine) as session:
+            session.add(Domain(domain="bad.example", status="maybe"))
     async with db_engine.connect() as conn:
         row = (await conn.execute(text("SELECT status, js_required FROM domains"))).one()
         assert tuple(row) == ("active", False)

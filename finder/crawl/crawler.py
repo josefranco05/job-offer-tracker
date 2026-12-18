@@ -25,6 +25,8 @@ import httpx
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
+from db.engine import session_scope
+from db.models import Domain, FrontierUrl, OfferRow
 from finder.crawl import frontier
 from finder.crawl.blocklist import Blocklist
 from finder.crawl.blocks import detect_login_wall
@@ -48,8 +50,6 @@ from finder.dedupe import dedupe_batch
 from finder.eligibility.classifier import CompanyMemory, classify_offers
 from finder.extract.cascade import Extracted, Site, extract_page, structured_postings
 from finder.extract.microdata import page_title
-from finder.models.database import Domain, FrontierUrl, OfferRow, session_scope
-from finder.models.offer import Offer
 from finder.normalize import canonicalize_url, normalize_domain
 from finder.pipeline import BoardResult, LLMFactory, PollReport, Run, open_run
 from finder.roles import RoleFilter
@@ -68,6 +68,7 @@ from finder.store import (
     touch_offers,
     upsert_offers,
 )
+from schemas.offer import Offer
 
 log = logging.getLogger(__name__)
 

@@ -13,19 +13,13 @@ from fakes import load_page, make_fetcher
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
+from db.engine import session_scope
+from db.models import AtsBoard, CrawlRun, Domain, FrontierUrl, OfferRow
 from finder.crawl import frontier
 from finder.crawl.blocklist import Blocklist
 from finder.crawl.crawler import DAILY, MAX_SITE_INTERVAL, SiteJob, crawl_sites, site_delay
 from finder.crawl.fetcher import Fetcher, FetchError
 from finder.crawl.frontier import FoundUrl, Outcome
-from finder.models.database import (
-    AtsBoard,
-    CrawlRun,
-    Domain,
-    FrontierUrl,
-    OfferRow,
-    session_scope,
-)
 from finder.pipeline import BoardResult
 from finder.roles import RoleConfig, RoleFilter
 

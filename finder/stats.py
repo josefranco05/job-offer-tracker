@@ -10,9 +10,9 @@ from decimal import Decimal
 from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from finder.models.database import AtsBoard, Company, CrawlRun, Domain, LlmCall, OfferRow
-from finder.models.offer import Offer
+from db.models import AtsBoard, Company, CrawlRun, Domain, LlmCall, OfferRow
 from finder.store import row_to_offer
+from schemas.offer import Offer
 
 
 @dataclass

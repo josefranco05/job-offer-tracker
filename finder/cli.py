@@ -11,15 +11,15 @@ from typing import TYPE_CHECKING, Annotated, Any, NoReturn
 
 import typer
 
-from finder import aio
+from db import aio
+from db.engine import create_engine, session_scope
 from finder.config import get_settings
 from finder.crawl.blocklist import Blocklist
 from finder.log import configure_logging
-from finder.models.database import create_engine, session_scope
-from finder.models.offer import Offer
 from finder.roles import RoleFilter
 from finder.seeds import AtsName, BoardSeed, SeedError, add_seed, validate_domain
 from finder.sources.registry import fingerprint_url
+from schemas.offer import Offer
 
 if TYPE_CHECKING:
     from finder.config import FinderSettings
@@ -321,7 +321,7 @@ def show(
     from finder.store import query_offers  # noqa: PLC0415
 
     async def go() -> list[Offer]:
-        engine = create_engine(settings.database_url)
+        engine = create_engine(settings.database.url)
         try:
             async with session_scope(engine) as session:
                 return await query_offers(
@@ -382,7 +382,7 @@ def stats() -> None:
     from finder.stats import collect_stats  # noqa: PLC0415
 
     async def go() -> Stats:
-        engine = create_engine(settings.database_url)
+        engine = create_engine(settings.database.url)
         try:
             async with session_scope(engine) as session:
                 return await collect_stats(session, is_target=config.roles.matches)
@@ -477,7 +477,7 @@ def explain(offer_id: Annotated[str, typer.Argument(help="Offer id, as shown by 
     from finder.stats import explain_offer  # noqa: PLC0415
 
     async def go() -> Explanation | None:
-        engine = create_engine(settings.database_url)
+        engine = create_engine(settings.database.url)
         try:
             async with session_scope(engine) as session:
                 return await explain_offer(session, offer_id)

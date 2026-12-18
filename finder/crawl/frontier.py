@@ -16,9 +16,9 @@ from sqlalchemy import and_, case, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from db.models import FrontierUrl
 from finder.crawl.blocklist import Blocklist
 from finder.crawl.classify import PageType
-from finder.models.database import FrontierUrl
 
 MAX_URL_CHARS = 2000
 # A run that died leaves URLs `in_progress`; after this long they're taken again.

@@ -126,10 +126,12 @@ walls. Playwright (`browser.py`) is driven under the same rules.
 
 ### 3.4 Models
 
-- `finder/models/offer.py`: Pydantic `Offer`, `Eligibility`, `Salary`, plus the `Literal` types
-  (`Verdict`, `RemoteType`, ...) that also define the database CHECK constraints.
-- `finder/models/database.py`: SQLAlchemy 2.0 tables. Enumerations are `TEXT + CHECK`, not
-  Postgres enums.
+- `schemas/offer.py` (top level, shared): Pydantic `Offer`, `Eligibility`, `Salary`, plus the
+  `Literal` types (`Verdict`, `RemoteType`, ...) that also define the database CHECK constraints.
+- `db/models.py` (top level, shared): SQLAlchemy 2.0 tables for every component. Enumerations are
+  `TEXT + CHECK`, not Postgres enums. Engine and sessions are in `db/engine.py`.
+- `schemas/`, `db/` and `llm/` never import from a component; `db` may import `schemas`.
+  `tests/test_layering.py` enforces this.
 - `finder/store.py`: converts between rows and models, and handles upserts and merges.
 
 ### 3.5 Where the judgment calls are
@@ -159,7 +161,7 @@ uv run pytest -q
 | Tool | Config (in `pyproject.toml`) |
 |---|---|
 | ruff | line length 100; rules `E W F I B UP SIM RUF ASYNC PL N`; tests may use magic numbers and Unicode dashes. Markdown isn't formatted. |
-| mypy | **strict** on `finder/` and `llm/`, also checks `tests/` and `migrations/`; Pydantic plugin on. |
+| mypy | **strict** on `finder/`, `llm/`, `db/` and `schemas/`, also checks `tests/` and `migrations/`; Pydantic plugin on. |
 | pytest | `asyncio_mode = "auto"` (no `@pytest.mark.asyncio` needed); one session event loop. |
 
 ### Running parts of the test suite
@@ -295,7 +297,7 @@ Canada)", Spanish phrasing, "anywhere" used in a product sentence).
 
 ### Typing
 
-- `mypy --strict` must pass on `finder/` and `llm/`. No bare `Any` in public signatures unless it's real JSON.
+- `mypy --strict` must pass on `finder/`, `llm/`, `db/` and `schemas/`. No bare `Any` in public signatures unless it's real JSON.
 - For an error that only Pylance (VS Code) reports and mypy doesn't, use
   `# pyright: ignore[<rule>]`. A bare `# type: ignore` fails strict mypy as an unused ignore.
 
@@ -314,7 +316,8 @@ Use short snake_case reasons; people grep the logs for them.
 
 - Finder's settings live in `finder/config.py` (`FinderSettings`, pydantic-settings, `FINDER_`
   prefix, reads `.env`). Get them with `get_settings()`. The LLM settings are `LLMSettings` in
-  `llm/config.py` (`FINDER_LLM_` prefix), nested as `FinderSettings.llm`.
+  `llm/config.py` (`FINDER_LLM_` prefix), nested as `FinderSettings.llm`; the database URL is
+  `DatabaseSettings` in `db/config.py` (`FINDER_DATABASE_URL`), nested as `FinderSettings.database`.
 - A new setting also goes in `.env.example` (with no real value) and in the settings table of
   USER_GUIDE.md.
 - Secrets are only ever in env vars. Never commit `.env`, never log a secret (`llm_api_key` is a
@@ -408,7 +411,7 @@ already judged.
 
 ### 7.4 Change the database schema
 
-1. Edit `finder/models/database.py`.
+1. Edit `db/models.py`.
 2. Generate a migration and **read it**; autogenerate misses CHECK constraint changes and renames:
    ```bash
    uv run alembic revision --autogenerate -m "short description"
@@ -418,7 +421,7 @@ already judged.
 4. `tests/test_database.py` checks that migrations and models match (no drift) and fails if you
    forgot something.
 
-New `Literal` values in `models/offer.py` change CHECK constraints, so they need a migration too.
+New `Literal` values in `schemas/offer.py` change CHECK constraints, so they need a migration too.
 
 ### 7.5 Add a setting
 

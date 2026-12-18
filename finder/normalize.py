@@ -13,7 +13,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from selectolax.lexbor import LexborHTMLParser
 
-from finder.models.offer import RemoteType, Salary, SalaryPeriod
+from schemas.offer import RemoteType, Salary, SalaryPeriod
 
 # --- Text ---------------------------------------------------------------------------------
 

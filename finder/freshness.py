@@ -17,8 +17,9 @@ import httpx
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from db.engine import session_scope
+from db.models import OfferRow
 from finder.crawl.fetcher import Fetcher, FetchError, SkippedError
-from finder.models.database import OfferRow, session_scope
 from finder.pipeline import BoardResult, PollReport, open_run
 from finder.store import close_offer
 

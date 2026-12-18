@@ -22,10 +22,10 @@ from finder.eligibility.classifier import StructuredLocation
 from finder.extract.jsonld import StructuredPosting, extract_jsonld
 from finder.extract.llm import extract_with_llm
 from finder.extract.microdata import extract_microdata, page_location, page_title
-from finder.models.offer import ExtractionMethod, Offer
 from finder.normalize import canonicalize_url, normalize_company
 from finder.sources.base import RawPosting, build_offer
 from llm.base import LLMProvider
+from schemas.offer import ExtractionMethod, Offer
 
 log = logging.getLogger(__name__)
 

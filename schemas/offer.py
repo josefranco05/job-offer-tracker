@@ -1,4 +1,4 @@
-"""Normalized offer schema (CLAUDE.md §6)."""
+"""Normalized offer schema (finder/CLAUDE.md §6), read by every component."""
 
 from __future__ import annotations
 

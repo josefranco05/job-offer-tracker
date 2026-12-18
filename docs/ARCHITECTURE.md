@@ -90,10 +90,9 @@ flowchart LR
 | `finder/dedupe.py` | `offer_id`, `fingerprint`, `merge`, `dedupe_batch`, `collapse_clones` (one job posted once per city). |
 | `finder/store.py` | `ensure_company`, `upsert_offers`, `query_offers`, row ↔ model mapping. |
 | `finder/seeds.py` | Load/validate/write `config/seeds.yaml`. |
-| `finder/models/offer.py` | Pydantic `Offer`, `Eligibility`, `Salary` (CLAUDE.md §6). |
-| `finder/models/database.py` | SQLAlchemy tables, engine and `session_scope()`. |
+| `schemas/` (top level) | Shared Pydantic schemas: `Offer`, `Eligibility`, `Salary` and their `Literal` types (finder/CLAUDE.md §6). Imports nothing of ours. |
+| `db/` (top level) | Shared database layer: `models.py` (every SQLAlchemy table), `engine.py` (`create_engine()`, `session_scope()`), `config.py` (`DatabaseSettings`, `FINDER_DATABASE_URL`, nested as `FinderSettings.database`), `aio.py` (event-loop factory: selector loop on Windows, required by async psycopg). Imports only `schemas`. |
 | `finder/log.py` | JSON log formatter: `log.info("skip", extra={"reason": ...})`. |
-| `finder/aio.py` | Event-loop factory (selector loop on Windows, required by async psycopg). |
 | `migrations/` | Alembic: `0001` baseline, `0002` index for `show`, `0003` feeds, `0004` boards, crawl schedule, freshness. |
 
 ---
@@ -102,7 +101,7 @@ flowchart LR
 
 ### 3.1 Entity relationships
 
-Only the most relevant columns are shown; see `finder/models/database.py` for all of them.
+Only the most relevant columns are shown; see `db/models.py` for all of them.
 
 ```mermaid
 erDiagram
@@ -212,7 +211,7 @@ erDiagram
 Notes:
 
 - Enumerations are `TEXT + CHECK` constraints, not Postgres `ENUM`s (adding a value is a simple
-  migration). Their allowed values come from the `Literal` types in `finder/models/offer.py`.
+  migration). Their allowed values come from the `Literal` types in `schemas/offer.py`.
 - `Offer.salary` and `Offer.eligibility` are flattened into `salary_*` / `eligibility_*` columns.
 
 ### 3.2 Offer identity and dedupe
@@ -470,7 +469,7 @@ uv run mypy                   # strict on finder/
 - **Tests never touch the network or a real LLM**: HTTP is mocked with `respx`, clocks are fake
   (`tests/fakes.py`), fixtures in `tests/fixtures/` are trimmed real-shaped payloads.
 - **DB tests** migrate a fresh `finder_test` schema and check that the migrations match the
-  models (no drift). If you change `database.py`, add an Alembic revision:
+  models (no drift). If you change `db/models.py`, add an Alembic revision:
   `uv run alembic revision --autogenerate -m "..."`, then review it.
 - **Adding an ATS**: write `finder/sources/<ats>.py` with a pure `parse_*()` → `RawPosting` and a
   `BaseAtsAdapter` subclass, register it in `registry.py` (adapter + URL patterns), add it to

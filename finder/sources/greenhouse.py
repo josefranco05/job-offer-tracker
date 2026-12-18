@@ -10,9 +10,9 @@ from __future__ import annotations
 from typing import Any, ClassVar
 from urllib.parse import quote
 
-from finder.models.offer import Offer
 from finder.normalize import join_locations, parse_datetime, unescape_html
 from finder.sources.base import BaseAtsAdapter, BoardContext, RawPosting, SourceError, company_label
+from schemas.offer import Offer
 
 API = "https://boards-api.greenhouse.io/v1/boards/{slug}"
 

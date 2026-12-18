@@ -2,11 +2,9 @@
 
 from __future__ import annotations
 
-import ast
 import json
 from datetime import datetime
 from decimal import Decimal
-from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Literal, cast
 
@@ -298,20 +296,3 @@ async def test_provider_from_settings(monkeypatch: pytest.MonkeyPatch) -> None:
     assert deepseek._semaphore._value == 3
     await deepseek.aclose()
     await other.aclose()
-
-
-def test_llm_layer_does_not_import_components() -> None:
-    """``llm`` is used by every component, so it must not depend on any of them."""
-    components = {"finder", "tailor", "scorer"}
-    offenders: list[str] = []
-    for path in (Path(__file__).resolve().parent.parent / "llm").rglob("*.py"):
-        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
-            match node:
-                case ast.Import(names=aliases):
-                    modules = [a.name for a in aliases]
-                case ast.ImportFrom(module=str(module)):
-                    modules = [module]
-                case _:
-                    continue
-            offenders += [f"{path.name}: {m}" for m in modules if m.split(".")[0] in components]
-    assert offenders == []

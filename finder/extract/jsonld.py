@@ -19,9 +19,9 @@ from urllib.parse import urljoin
 
 from finder.crawl.page import Page
 from finder.eligibility.classifier import StructuredLocation
-from finder.models.offer import Salary
 from finder.normalize import join_locations, make_salary, normalize_domain, parse_datetime
 from finder.sources.base import RawPosting
+from schemas.offer import Salary
 
 log = logging.getLogger(__name__)
 

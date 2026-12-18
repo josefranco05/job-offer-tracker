@@ -15,9 +15,9 @@ from html import escape
 from typing import Any, ClassVar
 from urllib.parse import quote
 
-from finder.models.offer import Offer
 from finder.normalize import join_locations, make_salary, parse_datetime
 from finder.sources.base import BaseAtsAdapter, BoardContext, RawPosting, SourceError, company_label
+from schemas.offer import Offer
 
 API = "https://api.lever.co/v0/postings/{slug}?mode=json"
 

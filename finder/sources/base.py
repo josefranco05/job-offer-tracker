@@ -13,7 +13,6 @@ from pydantic import ValidationError
 
 from finder.crawl.fetcher import Fetcher, FetchError
 from finder.dedupe import offer_id
-from finder.models.offer import Eligibility, ExtractionMethod, Offer, Salary, SourceType
 from finder.normalize import (
     canonicalize_url,
     clean_whitespace,
@@ -24,6 +23,7 @@ from finder.normalize import (
     normalize_title,
     parse_salary_text,
 )
+from schemas.offer import Eligibility, ExtractionMethod, Offer, Salary, SourceType
 
 log = logging.getLogger(__name__)
 

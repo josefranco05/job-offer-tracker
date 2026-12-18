@@ -17,9 +17,9 @@ from urllib.parse import quote, urlencode
 from finder.crawl.fetcher import Fetcher
 from finder.feeds.base import BaseFeed
 from finder.feeds.config import GetOnBoardConfig
-from finder.models.offer import Offer
 from finder.normalize import join_locations, make_salary, parse_datetime
 from finder.sources.base import Clock, RawPosting, SourceError
+from schemas.offer import Offer
 
 API = "https://www.getonbrd.com/api/v0/categories/{category}/jobs"
 PER_PAGE = 100

@@ -12,9 +12,9 @@ from alembic.config import Config
 from fakes import load_fixture
 from typer.testing import CliRunner
 
+from db.engine import create_engine
 from finder import cli
 from finder.cli import EXIT_FAILURE, app
-from finder.models.database import create_engine
 from finder.seeds import load_seeds
 
 runner = CliRunner()

@@ -21,6 +21,8 @@ import httpx
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
+from db.engine import session_scope
+from db.models import CrawlRun
 from finder.config import FinderSettings
 from finder.crawl.blocklist import Blocklist
 from finder.crawl.domains import load_domain_options, rate_overrides
@@ -31,8 +33,6 @@ from finder.dedupe import dedupe_batch
 from finder.eligibility.classifier import CompanyMemory, classify_offers
 from finder.feeds import make_feed
 from finder.feeds.config import FeedName, FeedsConfig
-from finder.models.database import CrawlRun, session_scope
-from finder.models.offer import Offer
 from finder.roles import RoleFilter
 from finder.seeds import AtsName, BoardSeed
 from finder.sources.base import BoardContext, BoardNotFoundError, SourceError
@@ -58,6 +58,7 @@ from finder.store import (
     upsert_offers,
 )
 from llm.base import CallRecord, CallRecorder, LLMProvider
+from schemas.offer import Offer
 
 log = logging.getLogger(__name__)
 

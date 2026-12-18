@@ -12,12 +12,12 @@ from typing import Any
 from sqlalchemy import ColumnElement, and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from db.models import Company, Domain, LlmCall, OfferRow
 from finder.dedupe import fingerprint, merge
 from finder.eligibility.classifier import CompanyMemory, content_hash
-from finder.models.database import Company, Domain, LlmCall, OfferRow
-from finder.models.offer import Eligibility, Offer, Salary
 from finder.normalize import normalize_company
 from llm.base import CallRecord
+from schemas.offer import Eligibility, Offer, Salary
 
 log = logging.getLogger(__name__)
 

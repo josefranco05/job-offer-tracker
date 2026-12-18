@@ -17,14 +17,15 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine
 from typer.testing import CliRunner
 
-from finder import aio
+from db import aio
+from db.engine import create_engine, session_scope
+from db.models import CrawlRun, Domain, OfferRow
 from finder.cli import app
 from finder.freshness import refresh
-from finder.models.database import CrawlRun, Domain, OfferRow, create_engine, session_scope
-from finder.models.offer import Eligibility, Offer
 from finder.stats import collect_stats, explain_offer
 from finder.store import record_llm_call, upsert_offers
 from llm.base import CallRecord
+from schemas.offer import Eligibility, Offer
 
 pytestmark = pytest.mark.db
 

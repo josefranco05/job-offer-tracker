@@ -13,8 +13,8 @@ import hashlib
 from collections.abc import Iterable
 from typing import Any
 
-from finder.models.offer import Eligibility, Offer
 from finder.normalize import clean_whitespace, normalize_company
+from schemas.offer import Eligibility, Offer
 
 # Lower is better.
 # Feeds are structured but second-hand, so the company's own page (JSON-LD) beats them.

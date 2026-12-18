@@ -14,13 +14,14 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine
 from typer.testing import CliRunner
 
+from db.engine import session_scope
+from db.models import Company, CrawlRun, OfferRow
 from finder.cli import app
 from finder.feeds.config import FeedsConfig
-from finder.models.database import Company, CrawlRun, OfferRow, session_scope
-from finder.models.offer import Eligibility
 from finder.pipeline import poll_feeds
 from finder.roles import RoleConfig, RoleFilter
 from finder.store import query_offers, upsert_offers
+from schemas.offer import Eligibility
 
 pytestmark = pytest.mark.db
 

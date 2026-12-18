@@ -12,9 +12,10 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from db.engine import session_scope
+from db.models import Domain
 from finder.crawl.fetcher import HostOutcome
 from finder.crawl.robots import StoredRobots
-from finder.models.database import Domain, session_scope
 
 log = logging.getLogger(__name__)
 

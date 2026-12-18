@@ -17,9 +17,9 @@ from finder.crawl.fetcher import Fetcher
 from finder.eligibility.geo import find_places
 from finder.feeds.base import BaseFeed
 from finder.feeds.config import WeWorkRemotelyConfig
-from finder.models.offer import Offer
 from finder.normalize import html_to_text, join_locations
 from finder.sources.base import Clock, RawPosting, SourceError
+from schemas.offer import Offer
 
 log = logging.getLogger(__name__)
 

@@ -4,7 +4,6 @@ from datetime import UTC, datetime
 
 import pytest
 
-from finder.models.offer import Salary
 from finder.normalize import (
     canonicalize_url,
     company_domain_from_url,
@@ -20,6 +19,7 @@ from finder.normalize import (
     parse_datetime,
     parse_salary_text,
 )
+from schemas.offer import Salary
 
 
 @pytest.mark.parametrize(

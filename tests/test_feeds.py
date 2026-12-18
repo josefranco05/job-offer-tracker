@@ -14,8 +14,8 @@ from pydantic import ValidationError
 
 from finder.feeds import make_feed
 from finder.feeds.config import FEED_NAMES, FeedName, FeedsConfig, load_feeds
-from finder.models.offer import Offer, Salary
 from finder.sources.base import SourceError
+from schemas.offer import Offer, Salary
 
 NOW = datetime(2026, 12, 17, tzinfo=UTC)
 ROOT = Path(__file__).resolve().parent.parent

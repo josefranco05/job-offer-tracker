@@ -1,5 +1,23 @@
 # Changelog
 
+# Database and schemas (shared)
+
+## Extracted from finder (2026-12-18)
+
+- `finder/models/` is split into two top-level packages that every component can use:
+  - `schemas/`: the Pydantic `Offer`, `Eligibility`, `Salary` and their `Literal` types (was
+    `finder/models/offer.py`).
+  - `db/`: `models.py` with every table (was `finder/models/database.py`), `engine.py` with
+    `create_engine()` and `session_scope()`, `config.py` with `DatabaseSettings`, and `aio.py` (was
+    `finder/aio.py`).
+- The tables and migrations are unchanged; `migrations/env.py` now depends only on `db`.
+- `FINDER_DATABASE_URL` is unchanged. In finder it's reached as `FinderSettings.database.url` (was
+  `database_url`).
+- `tests/test_layering.py` checks that `db`, `schemas` and `llm` import no component, and that
+  `schemas` and `llm` import no other shared package (`db` may import `schemas`). It replaces the
+  `llm`-only check.
+- Finder's behavior is unchanged.
+
 # LLM (shared)
 
 ## Extracted from finder (2026-12-17)

@@ -15,7 +15,7 @@ from finder.eligibility.classifier import (
     learn_company,
 )
 from finder.eligibility.geo import find_places, fold
-from finder.models.offer import RemoteType, Verdict
+from schemas.offer import RemoteType, Verdict
 
 NO_MEMORY = CompanyMemory()
 

@@ -15,6 +15,8 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from db.engine import create_engine, session_scope
+from db.models import Domain
 from finder import pipeline
 from finder.config import FinderSettings
 from finder.crawl.blocklist import Blocklist
@@ -24,7 +26,6 @@ from finder.crawl.domains import DomainOptions, load_domain_options
 from finder.crawl.fetcher import Fetcher
 from finder.feeds.config import FeedName, FeedsConfig, load_feeds
 from finder.freshness import refresh as refresh_offers
-from finder.models.database import Domain, create_engine, session_scope
 from finder.pipeline import BoardResult, DiscoveryReport, open_fetcher
 from finder.roles import RoleFilter
 from finder.seeds import ATS_NAMES, AtsName, BoardSeed, Seeds, load_seeds
@@ -81,7 +82,7 @@ class Context:
 
 @asynccontextmanager
 async def open_context(settings: FinderSettings, config: Config) -> AsyncIterator[Context]:
-    engine = create_engine(settings.database_url)
+    engine = create_engine(settings.database.url)
     try:
         async with open_fetcher(settings, engine=engine) as fetcher:
             yield Context(

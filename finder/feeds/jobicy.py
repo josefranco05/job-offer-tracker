@@ -13,9 +13,9 @@ from urllib.parse import urlencode
 from finder.crawl.fetcher import Fetcher
 from finder.feeds.base import BaseFeed
 from finder.feeds.config import JobicyConfig
-from finder.models.offer import Offer
 from finder.normalize import join_locations, make_salary, parse_datetime
 from finder.sources.base import Clock, RawPosting
+from schemas.offer import Offer
 
 API = "https://jobicy.com/api/jobs"
 

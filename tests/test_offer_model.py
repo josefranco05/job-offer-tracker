@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from finder.models import Eligibility, Offer, Salary
+from schemas import Eligibility, Offer, Salary
 
 NOW = datetime(2026, 11, 27, 12, 0, tzinfo=UTC)
 

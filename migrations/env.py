@@ -1,7 +1,7 @@
 """Alembic environment (async, psycopg).
 
 The URL comes from ``config.attributes["database_url"]`` when set programmatically (tests),
-otherwise from ``FINDER_DATABASE_URL`` via ``finder.config``.
+otherwise from ``FINDER_DATABASE_URL`` via ``db.config``.
 """
 
 from __future__ import annotations
@@ -11,9 +11,10 @@ from logging.config import fileConfig
 from alembic import context
 from sqlalchemy.engine import Connection
 
-from finder import aio
-from finder.config import get_settings
-from finder.models.database import Base, create_engine
+from db import aio
+from db.config import DatabaseSettings
+from db.engine import create_engine
+from db.models import Base
 
 config = context.config
 
@@ -25,7 +26,7 @@ target_metadata = Base.metadata
 
 def _database_url() -> str:
     url = config.attributes.get("database_url")
-    return str(url) if url else get_settings().database_url
+    return str(url) if url else DatabaseSettings().url
 
 
 def run_migrations_offline() -> None:

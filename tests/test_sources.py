@@ -8,12 +8,12 @@ import pytest
 import respx
 from fakes import FakeClock, load_fixture, make_fetcher
 
-from finder.models.offer import Salary
 from finder.sources.ashby import AshbyAdapter
 from finder.sources.base import BoardContext, BoardNotFoundError, SourceError
 from finder.sources.greenhouse import GreenhouseAdapter
 from finder.sources.lever import LeverAdapter
 from finder.sources.registry import fingerprint_url
+from schemas.offer import Salary
 
 NOW = datetime(2026, 12, 1, 12, tzinfo=UTC)
 GH = "https://boards-api.greenhouse.io/v1/boards"

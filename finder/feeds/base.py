@@ -11,8 +11,8 @@ from collections.abc import Callable, Iterable
 from datetime import datetime
 from typing import Any, Protocol
 
-from finder.models.offer import Offer
 from finder.sources.base import BaseSource, RawPosting, SourceError, build_offer
+from schemas.offer import Offer
 
 log = logging.getLogger(__name__)
 

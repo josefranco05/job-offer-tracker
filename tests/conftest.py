@@ -13,9 +13,9 @@ from alembic.config import Config
 from sqlalchemy import make_url, text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from finder import aio
+from db import aio
+from db.engine import create_engine
 from finder.config import get_settings
-from finder.models.database import create_engine
 
 ROOT = Path(__file__).resolve().parent.parent
 TEST_DATABASE_URL = os.environ.get(

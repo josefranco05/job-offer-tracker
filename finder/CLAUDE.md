@@ -67,9 +67,6 @@ finder/
   config.py              # pydantic-settings; env vars prefixed FINDER_
   cli.py                 # typer app: run, poll-feeds, discover-boards, poll-ats, crawl, seed, show, stats, explain
   roles.py               # target-role title filter
-  models/
-    offer.py             # Offer, Eligibility, Salary (pydantic)
-    database.py                # SQLAlchemy tables
   sources/
     base.py              # SourceAdapter protocol
     greenhouse.py
@@ -111,6 +108,13 @@ llm/                     # shared by every component (top level, not part of fin
   config.py              # LLMSettings, env vars prefixed FINDER_LLM_
   openai_compat.py       # DeepSeek / any OpenAI-compatible API
   schema.py              # pydantic -> strict-mode JSON schema conversion
+db/                      # shared by every component (top level, not part of finder)
+  config.py              # DatabaseSettings: FINDER_DATABASE_URL
+  engine.py              # create_engine, session_scope
+  models.py              # SQLAlchemy tables
+  aio.py                 # event loop that async psycopg can use on Windows
+schemas/                 # shared by every component (top level, not part of finder)
+  offer.py               # Offer, Eligibility, Salary (pydantic)
 config/
   blocklist.txt
   domains.yaml           # per-domain overrides (rate, depth, caps, js_required)

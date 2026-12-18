@@ -18,8 +18,8 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from finder.eligibility.rules import Signal, TextSignals, assess_location, assess_title, scan_text
-from finder.models.offer import Eligibility, EligibilityMethod, Offer, RemoteType, Verdict
 from llm.base import LLMDisabledError, LLMError, LLMProvider, Prompt
+from schemas.offer import Eligibility, EligibilityMethod, Offer, RemoteType, Verdict
 
 log = logging.getLogger(__name__)
 

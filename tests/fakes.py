@@ -14,9 +14,9 @@ from finder.crawl.blocklist import Blocklist
 from finder.crawl.fetcher import Fetcher
 from finder.crawl.ratelimit import RateLimiter
 from finder.dedupe import offer_id
-from finder.models.offer import Offer
 from finder.sources.base import UNCLASSIFIED
 from llm.base import Prompt
+from schemas.offer import Offer
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 UA = "Mozilla/5.0 (test) (+contact: owner@example.invalid)"

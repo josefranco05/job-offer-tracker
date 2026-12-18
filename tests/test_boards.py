@@ -15,8 +15,8 @@ from fakes import load_fixture, make_fetcher, make_offer
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from finder.models.database import AtsBoard, CrawlRun, Domain, OfferRow, session_scope
-from finder.models.offer import Eligibility
+from db.engine import session_scope
+from db.models import AtsBoard, CrawlRun, Domain, OfferRow
 from finder.pipeline import discover_boards, poll_ats
 from finder.roles import RoleConfig, RoleFilter
 from finder.seeds import AtsName, BoardSeed
@@ -25,6 +25,7 @@ from finder.sources.boards import BoardLead, add_boards, due_boards, poll_delay,
 from finder.sources.directory import ARCHIVE, DirectoryCompany, fetch_directory, parse_company
 from finder.sources.registry import find_boards
 from finder.store import upsert_offers
+from schemas.offer import Eligibility
 
 T0 = datetime(2026, 12, 17, 12, tzinfo=UTC)
 ELIGIBLE = Eligibility(verdict="eligible", confidence=0.95, regions=["LATAM"], method="ats")

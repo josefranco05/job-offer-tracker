@@ -12,13 +12,14 @@ import respx
 from fakes import FakeClock, load_page, make_fetcher
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from db.engine import session_scope
+from db.models import Domain
 from finder.crawl.blocks import detect_challenge, detect_login_wall, is_login_url
 from finder.crawl.domains import DomainOptions, load_domain_options, rate_overrides
 from finder.crawl.fetcher import BlockedError, HostOutcome, SkippedError
 from finder.crawl.ratelimit import RateLimiter
 from finder.crawl.robots import StoredRobots
 from finder.crawl.state import DomainState
-from finder.models.database import Domain, session_scope
 
 T0 = datetime(2026, 12, 17, 12, tzinfo=UTC)
 ARTICLE = "<p>We build software for people who send invoices.</p>" * 100

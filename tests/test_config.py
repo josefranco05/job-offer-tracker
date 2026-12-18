@@ -26,7 +26,7 @@ def test_env_vars_with_prefix(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("FINDER_LLM_MAX_CALLS_PER_RUN", "7")
     monkeypatch.setenv("FINDER_LLM_API_KEY", "sk-test")
     s = get_settings()
-    assert s.database_url == "postgresql+psycopg://u:p@db:5432/x"
+    assert s.database.url == "postgresql+psycopg://u:p@db:5432/x"
     assert s.llm.strict is False
     assert s.llm.max_calls_per_run == 7
     assert s.llm.api_key is not None

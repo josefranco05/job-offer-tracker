@@ -1,4 +1,5 @@
-"""SQLAlchemy 2.x tables (CLAUDE.md §6) plus async engine/session helpers.
+"""SQLAlchemy 2.x tables for the whole system (finder/CLAUDE.md §6). Engine and sessions are in
+``db.engine``.
 
 Columns beyond the ``offers`` fields in §6 are derived from the rest of the plan:
 - ``domains``: robots cache with TTL (§3.1), block status and the consecutive-failed-runs counter
@@ -13,8 +14,7 @@ Columns beyond the ``offers`` fields in §6 are derived from the rest of the pla
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator, Iterable
-from contextlib import asynccontextmanager
+from collections.abc import Iterable
 from datetime import datetime
 from decimal import Decimal
 from typing import Any, get_args
@@ -37,15 +37,9 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
-from sqlalchemy.ext.asyncio import (
-    AsyncEngine,
-    AsyncSession,
-    async_sessionmaker,
-    create_async_engine,
-)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
-from finder.models.offer import (
+from schemas.offer import (
     EligibilityMethod,
     ExtractionMethod,
     OfferStatus,
@@ -64,7 +58,7 @@ NAMING_CONVENTION = {
     "pk": "pk_%(table_name)s",
 }
 
-# Enumerated values that only exist in the DB layer (the rest come from finder.models.offer).
+# Enumerated values that only exist in the DB layer (the rest come from schemas.offer).
 DOMAIN_STATUSES = ("active", "blocked")
 COLOMBIA_ELIGIBILITY = ("confirmed_yes", "confirmed_no", "unknown")
 FRONTIER_STATUSES = ("pending", "in_progress", "done", "skipped", "failed")
@@ -361,19 +355,3 @@ class LlmCall(Base):
     error: Mapped[str | None] = mapped_column(Text)
     latency_ms: Mapped[int | None] = mapped_column(Integer)
     created_at: Mapped[datetime] = _now()
-
-
-def create_engine(database_url: str, *, connect_timeout: int = 10) -> AsyncEngine:
-    # An explicit connect timeout: without it, psycopg's async connect to a closed port on
-    # Windows can hang for a very long time.
-    return create_async_engine(
-        database_url, pool_pre_ping=True, connect_args={"connect_timeout": connect_timeout}
-    )
-
-
-@asynccontextmanager
-async def session_scope(engine: AsyncEngine) -> AsyncIterator[AsyncSession]:
-    """Transactional session: commits on success, rolls back on error."""
-    factory = async_sessionmaker(engine, expire_on_commit=False)
-    async with factory() as session, session.begin():
-        yield session

@@ -8,6 +8,7 @@ from pathlib import Path
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from db.config import DatabaseSettings
 from llm.config import LLMSettings
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -18,11 +19,6 @@ DEFAULT_BROWSER_UA = (
     "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 )
 
-# DECISION: the default DB URL points at the docker-compose dev database so the tool works out of
-# the box locally. These credentials are local-only dev values, not secrets; any real deployment
-# must set FINDER_DATABASE_URL.
-DEFAULT_DATABASE_URL = "postgresql+psycopg://finder:finder@localhost:5433/finder"
-
 
 class FinderSettings(BaseSettings):
     model_config = SettingsConfigDict(
@@ -32,7 +28,9 @@ class FinderSettings(BaseSettings):
         extra="ignore",
     )
 
-    database_url: str = DEFAULT_DATABASE_URL
+    # Loaded on their own from ``FINDER_DATABASE_URL``: the database is shared with the other
+    # components.
+    database: DatabaseSettings = Field(default_factory=DatabaseSettings)
 
     # Loaded on its own from ``FINDER_LLM_*``: the LLM layer is shared with the other components.
     llm: LLMSettings = Field(default_factory=LLMSettings)

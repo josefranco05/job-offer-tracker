@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from typing import Literal
 
-from finder.models.offer import Verdict
+from schemas.offer import Verdict
 
 HOME = "CO"
 

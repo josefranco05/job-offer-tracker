@@ -14,14 +14,15 @@ from fakes import FakeClock, FakeLLM, load_fixture, make_fetcher
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from db.engine import session_scope
+from db.models import Company, CrawlRun, LlmCall, OfferRow
 from finder.dedupe import offer_id
 from finder.eligibility.classifier import EligibilityAnswer
-from finder.models.database import Company, CrawlRun, LlmCall, OfferRow, session_scope
-from finder.models.offer import Eligibility, Offer
 from finder.pipeline import poll_ats
 from finder.seeds import BoardSeed
 from finder.store import ensure_company, query_offers, row_to_offer, upsert_offers
 from llm.base import CallRecord, CallRecorder
+from schemas.offer import Eligibility, Offer
 
 pytestmark = pytest.mark.db
 

@@ -21,8 +21,8 @@ from finder.eligibility.geo import (
     find_places,
     fold,
 )
-from finder.models.offer import RemoteType, Verdict
 from finder.normalize import is_location_phrase
+from schemas.offer import RemoteType, Verdict
 
 MAX_EVIDENCE = 500
 _HOME_AREAS = frozenset({HOME, "LATAM", "SOUTH_AMERICA"})

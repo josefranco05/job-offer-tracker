@@ -15,9 +15,9 @@ from __future__ import annotations
 from typing import Any, ClassVar
 from urllib.parse import quote
 
-from finder.models.offer import Offer, Salary
 from finder.normalize import join_locations, make_salary, parse_datetime
 from finder.sources.base import BaseAtsAdapter, BoardContext, RawPosting, SourceError, company_label
+from schemas.offer import Offer, Salary
 
 API = "https://api.ashbyhq.com/posting-api/job-board/{slug}?includeCompensation=true"
 
