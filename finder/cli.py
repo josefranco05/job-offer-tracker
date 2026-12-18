@@ -22,7 +22,7 @@ from finder.seeds import AtsName, BoardSeed, SeedError, add_seed, validate_domai
 from finder.sources.registry import fingerprint_url
 
 if TYPE_CHECKING:
-    from finder.config import Settings
+    from finder.config import FinderSettings
     from finder.feeds.config import FeedName
     from finder.pipeline import BoardResult, DiscoveryReport
     from finder.runs import Config, Context
@@ -531,7 +531,7 @@ _METHODS = {
 # --- helpers ------------------------------------------------------------------------------
 
 
-def _load_config(settings: Settings) -> Config:
+def _load_config(settings: FinderSettings) -> Config:
     from finder.runs import load_config  # noqa: PLC0415
 
     try:
@@ -540,7 +540,7 @@ def _load_config(settings: Settings) -> Config:
         _fail(str(exc))
 
 
-def _run[T](settings: Settings, config: Config, work: Callable[[Context], Awaitable[T]]) -> T:
+def _run[T](settings: FinderSettings, config: Config, work: Callable[[Context], Awaitable[T]]) -> T:
     """Run ``work`` with a database, a fetcher and an LLM budget."""
     from finder.runs import open_context  # noqa: PLC0415
 

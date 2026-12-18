@@ -16,12 +16,12 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from finder.dedupe import offer_id
 from finder.eligibility.classifier import EligibilityAnswer
-from finder.llm.base import CallRecord, CallRecorder
 from finder.models.database import Company, CrawlRun, LlmCall, OfferRow, session_scope
 from finder.models.offer import Eligibility, Offer
 from finder.pipeline import poll_ats
 from finder.seeds import BoardSeed
 from finder.store import ensure_company, query_offers, row_to_offer, upsert_offers
+from llm.base import CallRecord, CallRecorder
 
 pytestmark = pytest.mark.db
 

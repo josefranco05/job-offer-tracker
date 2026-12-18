@@ -1,5 +1,24 @@
 # Changelog
 
+# LLM (shared)
+
+## Extracted from finder (2026-12-17)
+
+- The LLM layer moved from `finder/llm/` to the top-level `llm/` package so every component can use
+  it. It imports nothing from `finder`; a test enforces that.
+- `llm/config.py` holds `LLMSettings`. The env vars are unchanged (`FINDER_LLM_*`), so existing
+  `.env` files keep working. In finder they're reached as `FinderSettings.llm` (was
+  `Settings.llm_*`).
+- Finder's settings class is renamed `Settings` → `FinderSettings`, so it can't be mistaken for
+  system-wide settings.
+- `provider_from_settings()` takes `LLMSettings` plus a `max_concurrency` keyword (finder passes
+  `FINDER_MAX_CONCURRENCY`, as before).
+- `Prompt.purpose` is now any string, so each component names its own. The `llm_calls.purpose`
+  check constraint still limits the values; a new purpose needs a migration.
+- Finder's behavior is unchanged.
+
+# Finder
+
 ## Milestone 9 — Playwright escalation (2026-12-17)
 
 - Career and posting pages with no structured data, no ATS and under 500 characters of text are

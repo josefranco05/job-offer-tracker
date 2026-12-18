@@ -12,7 +12,7 @@ import pytest
 import respx
 from fakes import FakeClock, make_fetcher
 
-from finder.config import Settings
+from finder.config import FinderSettings
 from finder.crawl.blocklist import Blocklist
 from finder.crawl.fetcher import FetchError, SkippedError, parse_retry_after
 from finder.crawl.ratelimit import RateLimiter
@@ -255,7 +255,7 @@ async def test_cookies_are_not_kept() -> None:
         cookie = "city=Bogot\u00e1".encode("latin-1")
         return httpx.Response(200, headers=[(b"set-cookie", cookie)])
 
-    settings = Settings(rate_limit_per_second=1000)
+    settings = FinderSettings(rate_limit_per_second=1000)
     async with open_fetcher(settings, transport=httpx.MockTransport(answer)) as fetcher:
         await fetcher.get("https://a.com/1")
         await fetcher.get("https://a.com/2")

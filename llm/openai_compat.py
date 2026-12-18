@@ -1,4 +1,4 @@
-"""``LLMProvider`` for DeepSeek and other OpenAI-compatible APIs (CLAUDE.md §7.9)."""
+"""``LLMProvider`` for DeepSeek and other OpenAI-compatible APIs."""
 
 from __future__ import annotations
 
@@ -15,8 +15,7 @@ from urllib.parse import urlsplit
 import openai
 from pydantic import BaseModel, ValidationError
 
-from finder.config import Settings
-from finder.llm.base import (
+from llm.base import (
     Budget,
     CallRecord,
     CallRecorder,
@@ -26,7 +25,8 @@ from finder.llm.base import (
     Mode,
     Prompt,
 )
-from finder.llm.schema import example_for, strict_schema
+from llm.config import LLMSettings
+from llm.schema import example_for, strict_schema
 
 log = logging.getLogger(__name__)
 
@@ -36,6 +36,7 @@ MAX_ATTEMPTS = 2  # the first try plus one retry with the validation error
 MAX_ERROR_CHARS = 1000
 MAX_ECHO_CHARS = 2000
 TOOL_NAME = "submit"
+DEFAULT_MAX_CONCURRENCY = 10
 
 # Bad key, no balance, forbidden, unknown model/endpoint: every later call would fail too.
 _FATAL_STATUSES = frozenset({401, 402, 403, 404})
@@ -93,7 +94,7 @@ class OpenAICompatProvider:
         budget: Budget,
         prices: Prices,
         on_call: CallRecorder | None = None,
-        max_concurrency: int = 10,
+        max_concurrency: int = DEFAULT_MAX_CONCURRENCY,
         extra_body: dict[str, Any] | None = None,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
@@ -279,30 +280,34 @@ def _answer(response: Any) -> str:
 
 
 def provider_from_settings(
-    settings: Settings, on_call: CallRecorder | None = None, budget: Budget | None = None
+    settings: LLMSettings,
+    on_call: CallRecorder | None = None,
+    budget: Budget | None = None,
+    *,
+    max_concurrency: int = DEFAULT_MAX_CONCURRENCY,
 ) -> OpenAICompatProvider | None:
     """The configured provider, or ``None`` when the API key or model name is missing.
 
     Pass one ``budget`` to several providers to cap them together.
     """
-    key = settings.llm_api_key.get_secret_value() if settings.llm_api_key else ""
-    if not key or not settings.llm_model:
+    key = settings.api_key.get_secret_value() if settings.api_key else ""
+    if not key or not settings.model:
         return None
-    host = urlsplit(settings.llm_base_url).hostname or ""
+    host = urlsplit(settings.base_url).hostname or ""
     # DeepSeek thinks by default. These are short classification answers: reasoning tokens would
     # dominate the cost. The parameter is DeepSeek's own, so other providers don't get it.
     is_deepseek = host == "deepseek.com" or host.endswith(".deepseek.com")
     return OpenAICompatProvider(
-        openai.AsyncOpenAI(base_url=settings.llm_base_url, api_key=key, timeout=TIMEOUT_SECONDS),
-        model=settings.llm_model,
-        strict=settings.llm_strict,
-        budget=budget or Budget(settings.llm_max_calls_per_run),
+        openai.AsyncOpenAI(base_url=settings.base_url, api_key=key, timeout=TIMEOUT_SECONDS),
+        model=settings.model,
+        strict=settings.strict,
+        budget=budget or Budget(settings.max_calls_per_run),
         prices=Prices(
-            cache_hit=settings.llm_price_cache_hit,
-            cache_miss=settings.llm_price_cache_miss,
-            output=settings.llm_price_output,
+            cache_hit=settings.price_cache_hit,
+            cache_miss=settings.price_cache_miss,
+            output=settings.price_output,
         ),
         on_call=on_call,
-        max_concurrency=settings.max_concurrency,
+        max_concurrency=max_concurrency,
         extra_body={"thinking": {"type": "disabled"}} if is_deepseek else None,
     )

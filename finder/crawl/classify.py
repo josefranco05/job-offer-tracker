@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from finder.crawl.discovery import Link, is_career_url, is_posting_url
 from finder.crawl.page import Page
 from finder.eligibility.geo import fold
-from finder.llm.base import LLMDisabledError, LLMError, LLMProvider, Prompt
+from llm.base import LLMDisabledError, LLMError, LLMProvider, Prompt
 
 log = logging.getLogger(__name__)
 

@@ -5,12 +5,14 @@ from __future__ import annotations
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import Field, SecretStr
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from llm.config import LLMSettings
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
-# A normal browser-like UA. The contact token is appended in ``Settings.effective_user_agent``.
+# A normal browser-like UA. ``FinderSettings.effective_user_agent`` appends the contact token.
 DEFAULT_BROWSER_UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
@@ -22,7 +24,7 @@ DEFAULT_BROWSER_UA = (
 DEFAULT_DATABASE_URL = "postgresql+psycopg://finder:finder@localhost:5433/finder"
 
 
-class Settings(BaseSettings):
+class FinderSettings(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix="FINDER_",
         env_file=".env",
@@ -32,16 +34,8 @@ class Settings(BaseSettings):
 
     database_url: str = DEFAULT_DATABASE_URL
 
-    llm_base_url: str = "https://api.deepseek.com/beta"
-    llm_api_key: SecretStr | None = None
-    llm_model: str | None = None
-    llm_strict: bool = True
-    llm_max_calls_per_run: int = Field(default=500, ge=0)
-    # USD per million tokens, only used for the cost estimate in llm_calls. Defaults are
-    # deepseek-flash peak prices (2026-12); off-peak is half. Set them for other models.
-    llm_price_cache_hit: float = Field(default=0.006, ge=0)
-    llm_price_cache_miss: float = Field(default=0.3, ge=0)
-    llm_price_output: float = Field(default=1.2, ge=0)
+    # Loaded on its own from ``FINDER_LLM_*``: the LLM layer is shared with the other components.
+    llm: LLMSettings = Field(default_factory=LLMSettings)
 
     contact_email: str | None = None
     user_agent: str | None = None
@@ -78,5 +72,5 @@ class Settings(BaseSettings):
 
 
 @lru_cache(maxsize=1)
-def get_settings() -> Settings:
-    return Settings()
+def get_settings() -> FinderSettings:
+    return FinderSettings()

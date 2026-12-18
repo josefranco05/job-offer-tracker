@@ -21,8 +21,8 @@ from finder.crawl.discovery import (
     worth_fetching,
 )
 from finder.crawl.page import Page
-from finder.llm.base import LLMDisabledError, LLMError
 from finder.roles import RoleConfig, RoleFilter
+from llm.base import LLMDisabledError, LLMError
 
 ROLES = RoleFilter(RoleConfig(include=["python", "back end", "platform engineer", "data engineer"]))
 

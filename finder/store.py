@@ -14,10 +14,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from finder.dedupe import fingerprint, merge
 from finder.eligibility.classifier import CompanyMemory, content_hash
-from finder.llm.base import CallRecord
 from finder.models.database import Company, Domain, LlmCall, OfferRow
 from finder.models.offer import Eligibility, Offer, Salary
 from finder.normalize import normalize_company
+from llm.base import CallRecord
 
 log = logging.getLogger(__name__)
 

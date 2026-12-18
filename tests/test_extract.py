@@ -13,7 +13,7 @@ from finder.extract.cascade import Extracted, Site, extract_page, structured_pos
 from finder.extract.jsonld import extract_jsonld, find_job_postings, lenient_loads
 from finder.extract.llm import ExtractedPosting
 from finder.extract.microdata import extract_microdata, page_location, page_title
-from finder.llm.base import LLMDisabledError, LLMError, LLMProvider
+from llm.base import LLMDisabledError, LLMError, LLMProvider
 
 NOW = datetime(2026, 12, 17, 12, tzinfo=UTC)
 ACME = Site("acme.com", "Acme")

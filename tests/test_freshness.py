@@ -20,11 +20,11 @@ from typer.testing import CliRunner
 from finder import aio
 from finder.cli import app
 from finder.freshness import refresh
-from finder.llm.base import CallRecord
 from finder.models.database import CrawlRun, Domain, OfferRow, create_engine, session_scope
 from finder.models.offer import Eligibility, Offer
 from finder.stats import collect_stats, explain_offer
 from finder.store import record_llm_call, upsert_offers
+from llm.base import CallRecord
 
 pytestmark = pytest.mark.db
 

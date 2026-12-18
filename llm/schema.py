@@ -1,4 +1,4 @@
-"""Pydantic model → strict-mode JSON schema (CLAUDE.md §7.9).
+"""Pydantic model → strict-mode JSON schema.
 
 Strict tool calls need every property in ``required`` and ``additionalProperties: false`` on every
 object, and accept only part of JSON Schema. Constraints that get dropped here (string lengths,

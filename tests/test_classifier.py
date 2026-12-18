@@ -18,8 +18,8 @@ from finder.eligibility.classifier import (
     content_hash,
     decide,
 )
-from finder.llm.base import LLMDisabledError, LLMInvalidOutputError
 from finder.models.offer import Eligibility, Verdict
+from llm.base import LLMDisabledError, LLMInvalidOutputError
 
 TEXT = "We build data tools.\nOur engineers live  in Quito, Lima and Cali."
 QUOTE = "Our engineers live in Quito, Lima and Cali."

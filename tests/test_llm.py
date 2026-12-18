@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import ast
 import json
 from datetime import datetime
 from decimal import Decimal
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Literal, cast
 
@@ -12,9 +14,8 @@ import openai
 import pytest
 from pydantic import BaseModel, Field
 
-from finder.config import Settings
 from finder.eligibility.classifier import EligibilityAnswer
-from finder.llm.base import (
+from llm.base import (
     Budget,
     CallRecord,
     LLMDisabledError,
@@ -22,8 +23,9 @@ from finder.llm.base import (
     LLMInvalidOutputError,
     Prompt,
 )
-from finder.llm.openai_compat import OpenAICompatProvider, Prices, provider_from_settings
-from finder.llm.schema import example_for, strict_schema
+from llm.config import LLMSettings
+from llm.openai_compat import OpenAICompatProvider, Prices, provider_from_settings
+from llm.schema import example_for, strict_schema
 
 # --- Schema converter -----------------------------------------------------------------------
 
@@ -282,16 +284,34 @@ async def test_failing_recorder_does_not_lose_the_answer() -> None:
 
 
 async def test_provider_from_settings(monkeypatch: pytest.MonkeyPatch) -> None:
-    assert provider_from_settings(Settings()) is None  # nothing configured
+    assert provider_from_settings(LLMSettings()) is None  # nothing configured
     monkeypatch.setenv("FINDER_LLM_API_KEY", "sk-test")
-    assert provider_from_settings(Settings()) is None  # model missing
+    assert provider_from_settings(LLMSettings()) is None  # model missing
     monkeypatch.setenv("FINDER_LLM_MODEL", "some-model")
 
-    deepseek = provider_from_settings(Settings())
+    deepseek = provider_from_settings(LLMSettings(), max_concurrency=3)
     monkeypatch.setenv("FINDER_LLM_BASE_URL", "https://llm.example/v1")
-    other = provider_from_settings(Settings())
+    other = provider_from_settings(LLMSettings())
     assert deepseek is not None and other is not None
     assert deepseek._extra_body == {"thinking": {"type": "disabled"}}
     assert other._extra_body is None  # not a standard parameter
+    assert deepseek._semaphore._value == 3
     await deepseek.aclose()
     await other.aclose()
+
+
+def test_llm_layer_does_not_import_components() -> None:
+    """``llm`` is used by every component, so it must not depend on any of them."""
+    components = {"finder", "tailor", "scorer"}
+    offenders: list[str] = []
+    for path in (Path(__file__).resolve().parent.parent / "llm").rglob("*.py"):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            match node:
+                case ast.Import(names=aliases):
+                    modules = [a.name for a in aliases]
+                case ast.ImportFrom(module=str(module)):
+                    modules = [module]
+                case _:
+                    continue
+            offenders += [f"{path.name}: {m}" for m in modules if m.split(".")[0] in components]
+    assert offenders == []

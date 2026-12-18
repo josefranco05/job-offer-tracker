@@ -159,7 +159,7 @@ uv run pytest -q
 | Tool | Config (in `pyproject.toml`) |
 |---|---|
 | ruff | line length 100; rules `E W F I B UP SIM RUF ASYNC PL N`; tests may use magic numbers and Unicode dashes. Markdown isn't formatted. |
-| mypy | **strict** on `finder/`, also checks `tests/` and `migrations/`; Pydantic plugin on. |
+| mypy | **strict** on `finder/` and `llm/`, also checks `tests/` and `migrations/`; Pydantic plugin on. |
 | pytest | `asyncio_mode = "auto"` (no `@pytest.mark.asyncio` needed); one session event loop. |
 
 ### Running parts of the test suite
@@ -295,7 +295,7 @@ Canada)", Spanish phrasing, "anywhere" used in a product sentence).
 
 ### Typing
 
-- `mypy --strict` must pass on `finder/`. No bare `Any` in public signatures unless it's real JSON.
+- `mypy --strict` must pass on `finder/` and `llm/`. No bare `Any` in public signatures unless it's real JSON.
 - For an error that only Pylance (VS Code) reports and mypy doesn't, use
   `# pyright: ignore[<rule>]`. A bare `# type: ignore` fails strict mypy as an unused ignore.
 
@@ -312,8 +312,9 @@ Use short snake_case reasons; people grep the logs for them.
 
 ### Settings
 
-- All settings live in `finder/config.py` (`Settings`, pydantic-settings, `FINDER_` prefix, reads
-  `.env`). Get them with `get_settings()`.
+- Finder's settings live in `finder/config.py` (`FinderSettings`, pydantic-settings, `FINDER_`
+  prefix, reads `.env`). Get them with `get_settings()`. The LLM settings are `LLMSettings` in
+  `llm/config.py` (`FINDER_LLM_` prefix), nested as `FinderSettings.llm`.
 - A new setting also goes in `.env.example` (with no real value) and in the settings table of
   USER_GUIDE.md.
 - Secrets are only ever in env vars. Never commit `.env`, never log a secret (`llm_api_key` is a
@@ -421,7 +422,7 @@ New `Literal` values in `models/offer.py` change CHECK constraints, so they need
 
 ### 7.5 Add a setting
 
-1. A field on `Settings` in `finder/config.py`, with a default and validation (`Field(ge=...)`).
+1. A field on `FinderSettings` in `finder/config.py`, with a default and validation (`Field(ge=...)`).
 2. A line in `.env.example`.
 3. A row in USER_GUIDE.md §6.
 4. A test in `tests/test_config.py` if it has validation or parsing.
@@ -437,9 +438,12 @@ New `Literal` values in `models/offer.py` change CHECK constraints, so they need
 
 ### 7.7 Use the LLM for something new
 
-- Go through the `LLMProvider` protocol (`finder/llm/base.py`) and the run's `Budget`; never call
-  the `openai` SDK directly.
-- The output schema is a Pydantic model. `finder/llm/schema.py` makes it strict-mode compatible:
+- Go through the `LLMProvider` protocol (`llm/base.py`) and the run's `Budget`; never call
+  the `openai` SDK directly. `llm/` is the top-level package shared by every component; it must
+  not import from `finder` or any other component (a test enforces this).
+- Build a provider with `llm.openai_compat.provider_from_settings(LLMSettings(), on_call, budget)`.
+  In finder the settings are `FinderSettings.llm`; `on_call` is how the call gets recorded.
+- The output schema is a Pydantic model. `llm/schema.py` makes it strict-mode compatible:
   every field required, optional ones nullable.
 - Put the long static instructions first and the variable text last, so the provider's prefix cache
   hits.

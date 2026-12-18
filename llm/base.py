@@ -1,4 +1,7 @@
-"""LLM provider interface (CLAUDE.md §7.9). The LLM is a fallback, never the first tool."""
+"""LLM provider interface, shared by every component.
+
+Any component that needs an LLM goes through ``LLMProvider``; don't add another client.
+"""
 
 from __future__ import annotations
 
@@ -9,7 +12,10 @@ from typing import Literal, Protocol
 
 from pydantic import BaseModel
 
-Purpose = Literal["extract", "classify", "eligibility"]
+# DECISION: purposes are open strings, so each component names its own (finder: ``extract``,
+# ``classify``, ``eligibility``). The ``llm_calls.purpose`` check constraint is what limits them: a
+# component that adds a purpose adds it there too, in a migration.
+Purpose = str
 Mode = Literal["strict", "json"]
 
 
@@ -76,7 +82,10 @@ class LLMProvider(Protocol):
 
 
 class Budget:
-    """Caps requests per run (``FINDER_LLM_MAX_CALLS_PER_RUN``)."""
+    """Caps requests per run (``FINDER_LLM_MAX_CALLS_PER_RUN``).
+
+    Pass one budget to several providers to cap them together.
+    """
 
     def __init__(self, max_calls: int) -> None:
         self.max_calls = max_calls

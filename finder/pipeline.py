@@ -21,7 +21,7 @@ import httpx
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
-from finder.config import Settings
+from finder.config import FinderSettings
 from finder.crawl.blocklist import Blocklist
 from finder.crawl.domains import load_domain_options, rate_overrides
 from finder.crawl.fetcher import Fetcher
@@ -31,7 +31,6 @@ from finder.dedupe import dedupe_batch
 from finder.eligibility.classifier import CompanyMemory, classify_offers
 from finder.feeds import make_feed
 from finder.feeds.config import FeedName, FeedsConfig
-from finder.llm.base import CallRecord, CallRecorder, LLMProvider
 from finder.models.database import CrawlRun, session_scope
 from finder.models.offer import Offer
 from finder.roles import RoleFilter
@@ -58,6 +57,7 @@ from finder.store import (
     remember_company,
     upsert_offers,
 )
+from llm.base import CallRecord, CallRecorder, LLMProvider
 
 log = logging.getLogger(__name__)
 
@@ -106,7 +106,7 @@ class DiscoveryReport:
 
 @asynccontextmanager
 async def open_fetcher(
-    settings: Settings,
+    settings: FinderSettings,
     *,
     engine: AsyncEngine | None = None,
     transport: httpx.AsyncBaseTransport | None = None,

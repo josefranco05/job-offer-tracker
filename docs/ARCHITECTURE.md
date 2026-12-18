@@ -71,7 +71,7 @@ flowchart LR
 |---|---|
 | `finder/cli.py` | Typer app; commands from CLAUDE.md §8. Heavy imports are lazy. |
 | `finder/runs.py` | Loads `config/`, opens database + fetcher, one function per stage, `finder run`. |
-| `finder/config.py` | `Settings` (pydantic-settings), env vars prefixed `FINDER_`, `.env` support. |
+| `finder/config.py` | `FinderSettings` (pydantic-settings), env vars prefixed `FINDER_`, `.env` support. |
 | `finder/pipeline.py` | `poll_feeds()`, `discover_boards()`, `poll_ats()`, `open_fetcher()`, `crawl_runs` bookkeeping. |
 | `finder/roles.py` | Target-role title filter (`config/roles.yaml`). |
 | `finder/feeds/` | One module per job feed. |
@@ -86,7 +86,7 @@ flowchart LR
 | `finder/eligibility/geo.py` | Place names → ISO/region codes; does an area include Colombia? |
 | `finder/eligibility/rules.py` | Signals from the location field, title and description (pure). |
 | `finder/eligibility/classifier.py` | Precedence, company memory, LLM prompt, `classify_offers()`. |
-| `finder/llm/` | `LLMProvider` protocol, OpenAI-compatible client, Pydantic → strict schema. |
+| `llm/` (top level) | Shared by every component, imports nothing from them: `LLMProvider` protocol, OpenAI-compatible client, Pydantic → strict schema, `LLMSettings` (`FINDER_LLM_*`). Finder reaches it via `FinderSettings.llm` and records calls in `llm_calls` through the `on_call` callback. |
 | `finder/dedupe.py` | `offer_id`, `fingerprint`, `merge`, `dedupe_batch`, `collapse_clones` (one job posted once per city). |
 | `finder/store.py` | `ensure_company`, `upsert_offers`, `query_offers`, row ↔ model mapping. |
 | `finder/seeds.py` | Load/validate/write `config/seeds.yaml`. |

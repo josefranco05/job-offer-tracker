@@ -16,7 +16,7 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from finder import pipeline
-from finder.config import Settings
+from finder.config import FinderSettings
 from finder.crawl.blocklist import Blocklist
 from finder.crawl.browser import BrowserRenderer
 from finder.crawl.crawler import SiteJob, crawl_sites
@@ -24,13 +24,13 @@ from finder.crawl.domains import DomainOptions, load_domain_options
 from finder.crawl.fetcher import Fetcher
 from finder.feeds.config import FeedName, FeedsConfig, load_feeds
 from finder.freshness import refresh as refresh_offers
-from finder.llm.base import Budget, CallRecorder, LLMProvider
-from finder.llm.openai_compat import provider_from_settings
 from finder.models.database import Domain, create_engine, session_scope
 from finder.pipeline import BoardResult, DiscoveryReport, open_fetcher
 from finder.roles import RoleFilter
 from finder.seeds import ATS_NAMES, AtsName, BoardSeed, Seeds, load_seeds
 from finder.sources.boards import due_boards
+from llm.base import Budget, CallRecorder, LLMProvider
+from llm.openai_compat import provider_from_settings
 
 log = logging.getLogger(__name__)
 
@@ -66,7 +66,7 @@ def load_config(config_dir: Path) -> Config:
 
 @dataclass
 class Context:
-    settings: Settings
+    settings: FinderSettings
     config: Config
     engine: AsyncEngine
     fetcher: Fetcher
@@ -74,11 +74,13 @@ class Context:
     clock: Callable[[], datetime] = field(default=lambda: datetime.now(UTC))
 
     def llm(self, record: CallRecorder) -> LLMProvider | None:
-        return provider_from_settings(self.settings, record, self.budget)
+        return provider_from_settings(
+            self.settings.llm, record, self.budget, max_concurrency=self.settings.max_concurrency
+        )
 
 
 @asynccontextmanager
-async def open_context(settings: Settings, config: Config) -> AsyncIterator[Context]:
+async def open_context(settings: FinderSettings, config: Config) -> AsyncIterator[Context]:
     engine = create_engine(settings.database_url)
     try:
         async with open_fetcher(settings, engine=engine) as fetcher:
@@ -87,7 +89,7 @@ async def open_context(settings: Settings, config: Config) -> AsyncIterator[Cont
                 config=config,
                 engine=engine,
                 fetcher=fetcher,
-                budget=Budget(settings.llm_max_calls_per_run),
+                budget=Budget(settings.llm.max_calls_per_run),
             )
     finally:
         await engine.dispose()

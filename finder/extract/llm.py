@@ -7,9 +7,9 @@ import logging
 from pydantic import BaseModel, ConfigDict, Field
 
 from finder.crawl.page import Page
-from finder.llm.base import LLMDisabledError, LLMError, LLMProvider, Prompt
 from finder.normalize import clean_whitespace
 from finder.sources.base import RawPosting
+from llm.base import LLMDisabledError, LLMError, LLMProvider, Prompt
 
 log = logging.getLogger(__name__)
 
