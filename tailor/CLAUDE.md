@@ -23,9 +23,9 @@ Get to a usable version fast: a correct, good-looking CV for one offer in under 
 
 ## 3. Fitting into the repo
 
-Shared packages: `db/` (every table in `db/models.py`, `create_engine`/`session_scope`, `DatabaseSettings`), `schemas/` (shared Pydantic models), `llm/` (provider layer). One Alembic history in `migrations/`. `tests/test_layering.py` enforces the import rules.
+Shared packages: `db/` (every table in `db/models.py`, `create_engine`/`session_scope`, `DatabaseSettings`), `schemas/` (shared Pydantic models), `llm/` (provider layer), `web/` (fetching and reading web pages under the crawling rules). One Alembic history in `migrations/`. `tests/test_layering.py` enforces the import rules.
 
-**Imports.** `tailor` imports from `db`, `schemas` and `llm` only. **Never from `finder`.** Extend `tests/test_layering.py` so components don't import each other (`tailor` ↛ `finder`, `finder` ↛ `tailor`). Shared packages never import `tailor`.
+**Imports.** `tailor` imports from `db`, `schemas`, `llm` and `web` only. **Never from `finder`.** Extend `tests/test_layering.py` so components don't import each other (`tailor` ↛ `finder`, `finder` ↛ `tailor`). Shared packages never import `tailor`.
 
 **What moves to shared packages** (the only changes allowed outside `tailor/`; name them in the commit):
 - `row_to_offer` moves from `finder/store.py` to `db/convert.py`, together with what it uses, made public since another package imports them: `_row_eligibility` → `row_eligibility`, `_OFFER_COLUMNS` → `OFFER_COLUMNS`. It only needs `db` and `schemas`. `finder.store` imports them from there (`load_llm_verdicts` uses `row_eligibility` too); finder's behavior doesn't change.
@@ -109,7 +109,7 @@ It warns about facts with no skills and skills no fact uses. The alias index (`a
 `offer → analyze → select → write → validate → coverage → draft.yaml (owner edits) → validate → render → ATS check → approve`
 
 ### 6.1 Offer and analysis
-Input: an offer ID from the `offers` table (`OfferRow` → `db.convert.row_to_offer`) or `--file` with pasted posting text. URL input is milestone 7.
+Input: an offer ID from the `offers` table (`OfferRow` → `db.convert.row_to_offer`) or `--file` with pasted posting text, or `--url` (milestone 7).
 
 `tailor_analyze` returns `schemas.analysis.OfferAnalysis {title, seniority, language: en|es, domain, requirements: [{id, text, kind: must|nice, skills}], keywords}`.
 - Drop any requirement whose `text` isn't in the posting (whitespace- and case-insensitive comparison).
@@ -203,7 +203,7 @@ Each one ends with tests passing, ruff and mypy clean, and a CHANGELOG entry und
 5. **Storage and workflow:** a `tailored_cvs` table in `db/models.py` (offer_id, profile hash, analysis, draft, coverage, pdf path, status, cost) plus its migration; `approve`, `list`, `open`.
 6. **Spanish and polish:** Spanish strings and dates, `tailor_check` warnings, page fitting.
 7. **Extras:**
-   - URL input: the fetcher and extraction live in `finder`, and `tailor` may not import them. Ask the owner first: either move them to a shared package or add the offer through `finder` first;
+   - URL input: the owner chose to move the fetcher and extraction to the shared `web/` package. A URL the finder already stored is read from the database; any other page is fetched through `web.fetch` and read by `web.extract`;
    - an optional cover note of 120–180 words, under the same sourcing and validation rules.
 
 ## 10. Testing

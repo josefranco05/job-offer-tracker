@@ -70,6 +70,9 @@ def test_check(env: Path, index: ProfileIndex) -> None:
 def test_make_requires_one_source(env: Path) -> None:
     assert runner.invoke(app, ["make"]).exit_code != 0
     assert runner.invoke(app, ["make", "x", "--file", "y.txt"]).exit_code != 0
+    assert runner.invoke(app, ["make", "x", "--url", "https://acme.com/jobs/1"]).exit_code != 0
+    both = ["make", "--file", "y.txt", "--url", "https://acme.com/jobs/1"]
+    assert runner.invoke(app, both).exit_code != 0
     result = runner.invoke(app, ["make", "--file", str(FIXTURES / "posting_backend.txt")])
     assert result.exit_code != 0 and "--company" in result.output
 

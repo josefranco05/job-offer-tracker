@@ -10,6 +10,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from db.config import DatabaseSettings
 from llm.config import LLMSettings
+from web.config import FetchSettings
 
 
 class TailorSettings(BaseSettings):
@@ -20,10 +21,11 @@ class TailorSettings(BaseSettings):
         extra="ignore",
     )
 
-    # Shared with the other components: loaded on their own from FINDER_DATABASE_URL and
-    # FINDER_LLM_*.
+    # Shared with the other components: loaded on their own from FINDER_DATABASE_URL, FINDER_LLM_*
+    # and the fetch variables (FINDER_CONTACT_EMAIL, FINDER_RATE_LIMIT_PER_SECOND, ...).
     database: DatabaseSettings = Field(default_factory=DatabaseSettings)
     llm: LLMSettings = Field(default_factory=LLMSettings)
+    fetch: FetchSettings = Field(default_factory=FetchSettings)
 
     profile_path: Path = Path("profile/master.yaml")
     output_dir: Path = Path("out")

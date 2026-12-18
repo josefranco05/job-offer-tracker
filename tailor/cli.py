@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from db import aio
 from db.engine import create_engine, session_scope
-from llm.base import LLMError
+from llm.base import LLMError, LLMProvider
 from tailor import store
 from tailor.config import TailorSettings, get_settings
 from tailor.draft import DraftError, draft_hash, load_draft
@@ -152,9 +152,15 @@ def make(  # noqa: PLR0917  (Typer maps each parameter to an option)
     file: Annotated[
         Path | None, typer.Option("--file", help="Pasted posting text instead.")
     ] = None,
-    company: Annotated[str | None, typer.Option(help="Company, with --file.")] = None,
+    url: Annotated[
+        str | None, typer.Option("--url", help="The posting's web page instead.")
+    ] = None,
+    company: Annotated[
+        str | None, typer.Option(help="Company: required with --file, overrides the page's.")
+    ] = None,
     title: Annotated[
-        str | None, typer.Option(help="Job title, with --file (default: first line).")
+        str | None,
+        typer.Option(help="Job title (default: the page's, or the file's first line)."),
     ] = None,
     lang: Annotated[Lang | None, typer.Option(help="CV language (default: the posting's).")] = None,
     pages: Annotated[int, typer.Option(min=1, max=2, help="Page limit.")] = 2,
@@ -165,8 +171,8 @@ def make(  # noqa: PLR0917  (Typer maps each parameter to an option)
     """Make a draft CV for one offer: analyze, select, write, validate, coverage, render."""
     from tailor.make import MakeOptions, make_cv, open_providers  # noqa: PLC0415
 
-    if (offer_id is None) == (file is None):
-        raise typer.BadParameter("give an offer ID or --file, not both.")
+    if sum(source is not None for source in (offer_id, file, url)) != 1:
+        raise typer.BadParameter("give one of: an offer ID, --file or --url.")
     if file is not None and not company:
         raise typer.BadParameter("--file needs --company.")
     settings = get_settings()
@@ -179,17 +185,29 @@ def make(  # noqa: PLR0917  (Typer maps each parameter to an option)
         render=render,
     )
 
-    async def work(engine: AsyncEngine) -> Any:
-        posting: Posting
+    async def read(engine: AsyncEngine, llm: LLMProvider) -> Posting:
         if file is not None:
-            posting = posting_from_file(file, company=company or "", title=title)
-        else:
-            async with session_scope(engine) as session:
-                posting = await posting_from_db(session, offer_id or "")
+            return posting_from_file(file, company=company or "", title=title)
+        if url is not None:
+            from tailor.offer_url import posting_from_url  # noqa: PLC0415
+
+            return await posting_from_url(
+                url,
+                engine=engine,
+                fetch_settings=settings.fetch,
+                llm=llm,
+                company=company,
+                title=title,
+            )
+        async with session_scope(engine) as session:
+            return await posting_from_db(session, offer_id or "")
+
+    async def work(engine: AsyncEngine) -> Any:
         providers = open_providers(settings, engine)
         if providers is None:
             _fail("No LLM configured: set FINDER_LLM_API_KEY and FINDER_LLM_MODEL in .env.")
         try:
+            posting = await read(engine, providers.llm)
             return await make_cv(
                 posting,
                 engine=engine,

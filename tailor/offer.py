@@ -1,4 +1,8 @@
-"""Where the posting comes from: an offer in the database, or a pasted text file (§6.1)."""
+"""Where the posting comes from: an offer in the database or a pasted text file (§6.1).
+
+URL input is in ``tailor/offer_url.py``, so commands that don't use it skip loading the page
+parsers.
+"""
 
 from __future__ import annotations
 
@@ -29,10 +33,7 @@ class Posting:
         return f"{self.title}\n{self.description}"
 
 
-async def posting_from_db(session: AsyncSession, offer_id: str) -> Posting:
-    row = await session.get(OfferRow, offer_id)
-    if row is None:
-        raise PostingError(f"no offer with ID {offer_id!r} (see `finder show --format json`)")
+def posting_from_row(row: OfferRow) -> Posting:
     offer = row_to_offer(row)
     return Posting(
         offer_id=offer.id,
@@ -41,6 +42,13 @@ async def posting_from_db(session: AsyncSession, offer_id: str) -> Posting:
         description=offer.description_text,
         url=offer.apply_url or offer.canonical_url,
     )
+
+
+async def posting_from_db(session: AsyncSession, offer_id: str) -> Posting:
+    row = await session.get(OfferRow, offer_id)
+    if row is None:
+        raise PostingError(f"no offer with ID {offer_id!r} (see `finder show --format json`)")
+    return posting_from_row(row)
 
 
 def posting_from_file(path: Path, *, company: str, title: str | None) -> Posting:
