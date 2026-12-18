@@ -27,6 +27,8 @@ EXPECTED_TABLES = {
     "ats_boards",
     "crawl_runs",
     "llm_calls",
+    "offer_analyses",
+    "tailored_cvs",
 }
 
 
