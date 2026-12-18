@@ -10,6 +10,8 @@ Columns beyond the ``offers`` fields in §6 are derived from the rest of the pla
 - ``offers``: §6 flattened, plus the dedupe fingerprint (§7.7) and freshness counters (§7.8).
 - ``crawl_runs``: one row per ``poll-ats`` / ``crawl`` invocation; feeds freshness and stats.
 - ``llm_calls``: purpose, tokens, cache hits/misses, cost estimate (§7.9).
+- ``offer_analyses``: the tailor's cached offer analyses (tailor/CLAUDE.md §6.1).
+- ``tailored_cvs``: one row per CV the tailor made, and where it stands (tailor/CLAUDE.md §9.5).
 """
 
 from __future__ import annotations
@@ -68,8 +70,16 @@ BOARD_STATUSES = ("candidate", "active", "missing")
 BOARD_SOURCES = ("seed", "offer_link", "crawl", "feed_company", "directory")
 SITE_SOURCES = ("seed", "directory")
 RUN_STATUSES = ("running", "completed", "failed", "aborted")
-LLM_PURPOSES = ("extract", "classify", "eligibility")
+LLM_PURPOSES = (
+    "extract",
+    "classify",
+    "eligibility",
+    "tailor_analyze",
+    "tailor_write",
+    "tailor_check",
+)
 LLM_MODES = ("strict", "json")
+CV_STATUSES = ("draft", "approved")
 
 
 def _values(literal: Any) -> tuple[str, ...]:
@@ -355,3 +365,47 @@ class LlmCall(Base):
     error: Mapped[str | None] = mapped_column(Text)
     latency_ms: Mapped[int | None] = mapped_column(Integer)
     created_at: Mapped[datetime] = _now()
+
+
+class OfferAnalysisRow(Base):
+    """An offer analysis, keyed by what produced it, so tailoring the same posting again is free."""
+
+    __tablename__ = "offer_analyses"
+
+    # sha256 of title + description + the analysis prompt version.
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    offer_id: Mapped[str | None] = mapped_column(
+        ForeignKey("offers.id", ondelete="SET NULL"), index=True
+    )
+    prompt_version: Mapped[str] = mapped_column(String(16))
+    model: Mapped[str] = mapped_column(String(64))
+    analysis: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = _now()
+
+
+class TailoredCv(Base):
+    """A CV made for one offer: its draft, coverage, PDF and whether the owner approved it."""
+
+    __tablename__ = "tailored_cvs"
+    __table_args__ = (one_of("status", CV_STATUSES, "status"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    offer_id: Mapped[str | None] = mapped_column(
+        ForeignKey("offers.id", ondelete="SET NULL"), index=True
+    )
+    company: Mapped[str] = mapped_column(Text)
+    title: Mapped[str] = mapped_column(Text)
+    language: Mapped[str] = mapped_column(String(2))
+    out_dir: Mapped[str] = mapped_column(Text, unique=True)  # absolute path of the draft's folder
+    profile_hash: Mapped[str] = mapped_column(String(64))
+    analysis: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    draft: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    coverage: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    pdf_path: Mapped[str | None] = mapped_column(Text)
+    # Hash of the draft the PDF was rendered from: approving needs the two to match.
+    rendered_draft_hash: Mapped[str | None] = mapped_column(String(64))
+    status: Mapped[str] = mapped_column(String(16), server_default="draft")
+    cost_usd: Mapped[Decimal] = mapped_column(Numeric(12, 6), server_default="0")
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = _now()
+    updated_at: Mapped[datetime] = _now()

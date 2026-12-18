@@ -10,8 +10,8 @@ from decimal import Decimal
 from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from db.convert import row_to_offer
 from db.models import AtsBoard, Company, CrawlRun, Domain, LlmCall, OfferRow
-from finder.store import row_to_offer
 from schemas.offer import Offer
 
 

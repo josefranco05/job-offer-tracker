@@ -1,6 +1,8 @@
 # Developer Guide
 
-How to set up, change, test and contribute to the **finder**.
+How to set up, change, test and contribute to the **finder** and the **tailor**. Each component's
+rules are in its own `CLAUDE.md` (`finder/CLAUDE.md`, `tailor/CLAUDE.md`); the root `CLAUDE.md`
+holds what applies to all of them.
 
 Read these three documents, in this order:
 
@@ -88,6 +90,8 @@ ARCHITECTURE.md §2.3 has the full module map. This section covers how the piece
 | `finder/cli.py` | Typer commands. Thin: parse options, call `runs.py`, print tables. Heavy modules are imported inside the commands to keep `--help` fast. |
 | `finder/runs.py` | Loads `config/`, opens a `Context` (database engine, fetcher, LLM budget), and has one function per stage. `run_everything()` is `finder run`. |
 | `finder/pipeline.py` | The stage bodies: `poll_feeds()`, `discover_boards()`, `poll_ats()`, `open_fetcher()`, and the `crawl_runs` bookkeeping. |
+| `tailor/cli.py` | Typer commands for the tailor. Thin like finder's: database access goes through `_db()`, which turns connection and schema errors into one message. |
+| `tailor/make.py` | `make_cv()` (the whole pipeline for one offer), `render_draft()`, `open_providers()` (LLM providers, budget and call logging). |
 
 ### 3.2 Two paths into the database
 
@@ -137,11 +141,39 @@ walls. Playwright (`browser.py`) is driven under the same rules.
 ### 3.5 Where the judgment calls are
 
 ```bash
-grep -rn "DECISION:" finder
+grep -rn "DECISION:" finder tailor llm db schemas
 ```
 
 There are about 40 of these comments. Read the ones in a module before you change it: they explain
 behavior that would otherwise look like a bug.
+
+### 3.6 The tailor
+
+```
+posting_from_db / posting_from_file     tailor/offer.py      (db.convert.row_to_offer)
+analyze()        tailor_analyze, cached  tailor/analyze.py    keep_verbatim() drops what isn't in the posting
+select_facts()   deterministic           tailor/select.py     musts, nice-to-haves, recency, scope
+write_content()  tailor_write + 1 retry  tailor/write.py      only given IDs; then drop_invalid(), complete()
+validate_draft() deterministic           tailor/validate.py   decides; the LLM review only adds warnings
+build_coverage()                         tailor/coverage.py
+draft.yaml       owner edits             tailor/draft.py
+render()         Typst + page fitting    tailor/render/typst.py
+check_pdf()      pypdf read-back         tailor/render/ats_check.py
+```
+
+- **The validator is the gate.** `tailor/validate.py` runs on LLM output and on every hand edit.
+  Its word lists are data: `tailor/data/tech_terms.txt` (technologies beyond the profile's skills)
+  and `tailor/data/verbs.yaml` (verb tiers per scope, folded, in English and Spanish). Number
+  parsing (`40 %`, `forty percent`, `2x`, `duplicó`) is in `tailor/text.py`.
+- **Profile → index.** `tailor/profile.py` loads `schemas/profile.py`, checks it and builds a
+  `ProfileIndex` (facts with their owner, the alias map, recency). Everything downstream takes
+  the index.
+- **The LLM never sees contact details.** `writer_input()` builds the only payload the writer gets.
+  Name, email and links are added by `build_document()` at render time.
+- **Typst gets data, not source.** `templates/cv.typ` reads the draft from `sys.inputs` as JSON,
+  so text can't inject markup. Don't build Typst source from strings.
+- **Storage.** `tailor/store.py` writes `offer_analyses`, `tailored_cvs` and `llm_calls` (with
+  `crawl_run_id=None`).
 
 ---
 
@@ -161,7 +193,7 @@ uv run pytest -q
 | Tool | Config (in `pyproject.toml`) |
 |---|---|
 | ruff | line length 100; rules `E W F I B UP SIM RUF ASYNC PL N`; tests may use magic numbers and Unicode dashes. Markdown isn't formatted. |
-| mypy | **strict** on `finder/`, `llm/`, `db/` and `schemas/`, also checks `tests/` and `migrations/`; Pydantic plugin on. |
+| mypy | **strict** on `finder/`, `tailor/`, `llm/`, `db/` and `schemas/`, also checks `tests/` and `migrations/`; Pydantic plugin on. `tests/tailor/conftest.py` is excluded (mypy sees two modules named `conftest`); pytest still loads it. |
 | pytest | `asyncio_mode = "auto"` (no `@pytest.mark.asyncio` needed); one session event loop. |
 
 ### Running parts of the test suite
@@ -170,6 +202,7 @@ uv run pytest -q
 uv run pytest tests/test_feeds.py -q            # one file
 uv run pytest -k jobicy -q                      # by name
 uv run pytest -m "not db" -q                    # without Postgres
+uv run pytest tests/tailor -q                   # the tailor only
 uv run pytest -x --lf                           # stop at first failure, rerun last failures
 ```
 
@@ -193,7 +226,12 @@ uv run finder poll-feeds --feed jobicy
 uv run finder poll-ats --ats greenhouse --slug gitlab
 uv run finder crawl --domain example.com --max-pages 20
 uv run finder explain <id>
+uv run tailor profile validate --path examples/master.example.yaml
+TAILOR_PROFILE_PATH=examples/master.example.yaml uv run tailor make --file posting.txt --company Acme
 ```
+
+The tailor never writes outside `TAILOR_OUTPUT_DIR` (default `out/`, gitignored). Try it with the
+example profile rather than the owner's real one.
 
 Set `FINDER_LOG_LEVEL=DEBUG` and redirect stderr (`2> run.log`) to see every request, skip and
 decision as JSON lines.
@@ -222,6 +260,7 @@ Real runs are slow on purpose (one request per second per host). Narrow them wit
 | `FakeClock` | Moves only when something sleeps on it; `clock.sleeps` records every wait. |
 | `make_offer(**overrides)` | A valid, unclassified remote ATS offer; override any field. |
 | `FakeLLM(answer)` | An `LLMProvider` that always returns `answer` (a model) or raises it (an exception); `prompts` records what it was asked. |
+| `ScriptedLLM({Schema: [answer, ...]})` | One queue of answers (or exceptions) per output schema, for flows that make several different calls. `purposes()` lists what was asked, in order. |
 | `load_fixture("feeds/jobicy.json")` | A JSON fixture. |
 | `load_page("listing.html")` | An HTML fixture from `tests/fixtures/pages/`. |
 
@@ -234,6 +273,11 @@ Real runs are slow on purpose (one request per second per host). Narrow them wit
 | `db_engine` | Connected, not migrated. |
 
 Mark DB tests with `@pytest.mark.db`.
+
+The tailor's tests live in `tests/tailor/`. Its `conftest.py` clears `TAILOR_*` variables and adds
+`index`, `vocab`, `draft` and `posting` fixtures built from `examples/master.example.yaml`, which is
+the tailor's only profile fixture. `tailor_support.py` has builders for valid drafts. Validator tests
+are tables of adversarial lines: add a row for each new rule or bug.
 
 ### Fixtures
 
@@ -297,7 +341,7 @@ Canada)", Spanish phrasing, "anywhere" used in a product sentence).
 
 ### Typing
 
-- `mypy --strict` must pass on `finder/`, `llm/`, `db/` and `schemas/`. No bare `Any` in public signatures unless it's real JSON.
+- `mypy --strict` must pass on `finder/`, `tailor/`, `llm/`, `db/` and `schemas/`. No bare `Any` in public signatures unless it's real JSON.
 - For an error that only Pylance (VS Code) reports and mypy doesn't, use
   `# pyright: ignore[<rule>]`. A bare `# type: ignore` fails strict mypy as an unused ignore.
 
@@ -318,6 +362,8 @@ Use short snake_case reasons; people grep the logs for them.
   prefix, reads `.env`). Get them with `get_settings()`. The LLM settings are `LLMSettings` in
   `llm/config.py` (`FINDER_LLM_` prefix), nested as `FinderSettings.llm`; the database URL is
   `DatabaseSettings` in `db/config.py` (`FINDER_DATABASE_URL`), nested as `FinderSettings.database`.
+- The tailor's settings are `TailorSettings` in `tailor/config.py` (`TAILOR_` prefix), with the
+  same nested `database` and `llm`.
 - A new setting also goes in `.env.example` (with no real value) and in the settings table of
   USER_GUIDE.md.
 - Secrets are only ever in env vars. Never commit `.env`, never log a secret (`llm_api_key` is a
@@ -445,20 +491,22 @@ New `Literal` values in `schemas/offer.py` change CHECK constraints, so they nee
   the `openai` SDK directly. `llm/` is the top-level package shared by every component; it must
   not import from `finder` or any other component (a test enforces this).
 - Build a provider with `llm.openai_compat.provider_from_settings(LLMSettings(), on_call, budget)`.
-  In finder the settings are `FinderSettings.llm`; `on_call` is how the call gets recorded.
+  In finder the settings are `FinderSettings.llm`, in the tailor `TailorSettings.llm`; `on_call`
+  is how the call gets recorded.
 - The output schema is a Pydantic model. `llm/schema.py` makes it strict-mode compatible:
   every field required, optional ones nullable.
 - Put the long static instructions first and the variable text last, so the provider's prefix cache
   hits.
-- Log the call with a `purpose` (`extract`, `classify`, `eligibility`; adding one needs a migration,
-  because it's a CHECK constraint).
+- Log the call with a `purpose` (`extract`, `classify`, `eligibility`, `tailor_analyze`,
+  `tailor_write`, `tailor_check`). A new one goes in `LLM_PURPOSES` in `db/models.py` with a
+  migration, because it's a CHECK constraint (migration `0005` shows how).
 - Test with `FakeLLM`: valid answer, invalid answer with retry, budget exhausted.
 
 ---
 
 ## 8. Gotchas
 
-- **Windows and async psycopg** need a selector event loop. Always use `finder.aio.run()` /
+- **Windows and async psycopg** need a selector event loop. Always use `db.aio.run()` /
   `aio.loop_factory`; the CLI, Alembic and tests already do. A bare `asyncio.run()` fails on
   Windows.
 - **Playwright runs on its own thread** (`crawl/browser.py`), because it needs subprocesses, which
@@ -477,6 +525,11 @@ New `Literal` values in `schemas/offer.py` change CHECK constraints, so they nee
 - **The role filter drops feed offers before storage.** Widening `config/roles.yaml` doesn't bring
   back offers that were already dropped.
 - **`alembic upgrade head`**, not `head upgrade`.
+- **The tailor's fonts.** The template asks for Arial, then common sans fonts, then Typst's
+  bundled ones. Typst's "unknown font family" warnings are filtered out, so the PDF looks slightly
+  different on machines without Arial, but it still extracts cleanly.
+- **`profile/`, `out/` and `*.pdf` are gitignored** (except PDFs under `tests/`). Never log profile
+  or CV text: log IDs, counts and reasons.
 - **`finder_test` is wiped** by the test suite. Never point `FINDER_TEST_DATABASE_URL` at real
   data.
 
@@ -494,6 +547,7 @@ New `Literal` values in `schemas/offer.py` change CHECK constraints, so they nee
 - [ ] Judgment calls carry a `# DECISION:` comment.
 - [ ] No new dependency without approval; `uv.lock` committed with `pyproject.toml`.
 - [ ] Schema changes have a reviewed Alembic migration.
-- [ ] No secrets, `.env` or personal data committed.
+- [ ] No secrets, `.env` or personal data committed; nothing under `profile/` or `out/`.
+- [ ] Components import only `db`, `schemas` and `llm`, never each other.
 - [ ] CHANGELOG.md updated; ARCHITECTURE.md / USER_GUIDE.md updated if structure or user-facing
       behavior changed.

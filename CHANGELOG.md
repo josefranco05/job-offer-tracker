@@ -1,5 +1,89 @@
 # Changelog
 
+# Tailor
+
+## Milestone 7 — Cover note (2026-12-18)
+
+- `tailor make --cover-note` also writes `cover_note.md`: 120–180 words, each paragraph with its
+  source fact IDs, checked by the same validator as the CV. Paragraphs that fail are dropped and
+  listed in `coverage.md`.
+- **Not done: URL input.** The fetcher and extraction live in `finder`, and `tailor` may not import
+  them. Waiting for the owner's choice: move them to a shared package, or add the offer through
+  `finder` first.
+
+## Milestone 6 — Spanish and polish (2026-12-18)
+
+- Spanish headings, skill categories, levels and dates (`mar. 2022 – actualidad`). The writer is told
+  to use Colombian professional Spanish and to keep technology names in English.
+- `tailor_check` (on by default, `--no-review` to skip) adds `may_overstate` warnings. It never
+  clears an error, and when it fails the draft is kept with a `review_skipped` warning.
+  `tailor check --llm` runs it on a hand-edited draft.
+- Page fitting: projects go first, then bullets from older roles, then the last bullet of the longest
+  role. Every role keeps at least one bullet, and the font never goes below 10 pt or the margins
+  below 1.5 cm. What was dropped is reported.
+
+## Milestone 5 — Storage and workflow (2026-12-18)
+
+- `tailored_cvs` table (migration `0006`): offer, company, title, language, output folder, profile
+  hash, analysis, draft, coverage, PDF path, hash of the rendered draft, status `draft | approved`,
+  LLM cost.
+- `tailor approve` needs a valid draft, an existing PDF, and a PDF rendered from the draft as it is
+  now. Editing and rendering again resets the status to `draft`. Nothing is sent anywhere.
+- `tailor list [--status]` and `tailor open <offer_id> [--no-launch]`.
+
+## Milestone 4 — Generation (2026-12-18)
+
+- `tailor make <offer_id> | --file posting.txt --company ...`: analyze, select, write, validate,
+  coverage, then render if the draft is valid.
+- **Shared change:** `row_to_offer`, `row_eligibility` and `OFFER_COLUMNS` moved from
+  `finder/store.py` to `db/convert.py`. `finder` imports them from there, and its behavior is
+  unchanged.
+- **Shared change:** `schemas/analysis.py` (`OfferAnalysis`). Requirements and keywords that aren't
+  in the posting are dropped.
+- **Shared change:** the `offer_analyses` table and the `tailor_analyze`, `tailor_write` and
+  `tailor_check` purposes in `llm_calls` (migration `0005`). Analyses are cached by a hash of
+  title, description and prompt version.
+- Selection is deterministic (musts, then nice-to-haves, recency, scope; at most 24 or 40 facts) and
+  always keeps the 3 most recent roles. The writer gets no contact details and may only cite the
+  IDs it was given. It gets one retry with the error list. Lines that still fail are dropped, and
+  a missing recent role is filled with its facts word for word.
+- `coverage.md`: each requirement is covered (with the line), partial or gap; gaps on musts first.
+- `TAILOR_MAX_LLM_CALLS` caps requests per command; every call is logged in `llm_calls`.
+
+## Milestone 3 — Validator (2026-12-18)
+
+- Errors: missing or unknown sources, a source not given to the writer, a bullet citing another
+  role's facts, a wrong role title, invented numbers (also written as words, in English or
+  Spanish), technologies not in the profile or not in the cited facts, a verb stronger than the
+  facts' scope, unknown company, school or certification names.
+- Warnings: bullets over 220 characters, a repeated opening verb, over the page limit, a missing
+  recent role, a cover note outside 120–180 words.
+- `tailor check <draft.yaml>` exits 1 on errors. The tests are tables of adversarial lines.
+
+## Milestone 2 — Rendering (2026-12-18)
+
+- `Draft` model with a YAML round-trip. `draft.yaml` is meant to be edited by hand.
+- Typst template: one column, standard headings, sans font at 10.5 pt, plain-text contact details.
+  The draft goes in as JSON, so `#`, `*`, `_`, `$` and `@` in the text are printed as written.
+- ATS check: reads the PDF back with pypdf. It fails on a missing name, email, heading or company,
+  dates far from their role, more than 2 pages, or garbled glyphs. It also lists which offer
+  keywords were found.
+- `tailor render <draft.yaml>` writes `cv.pdf` and `<Name>_<Surname>_CV_<Company>.pdf`.
+- New dependencies: `typst`, `pypdf`.
+
+## Milestone 1 — Skeleton and profile (2026-12-18)
+
+- `.gitignore`: `profile/`, `out/` and `*.pdf` (except under `tests/`).
+- `TailorSettings` (`TAILOR_*`), the `tailor` script, and strict mypy on `tailor`.
+- **Shared change:** `schemas/profile.py`, the master profile schema (`extra="forbid"`).
+- `tailor profile validate` checks IDs, skill references, dates, and that the numbers in each fact
+  match its metrics. It warns about facts with no skills and skills no fact uses.
+  `tailor profile stats` prints counts. Errors show where they are, never the value.
+- `examples/master.example.yaml`: a fictional profile with 4 roles, 27 facts and 38 skills. Tests
+  use it.
+- `tests/test_layering.py`: components don't import each other, and shared packages import no
+  component.
+
 # Database and schemas (shared)
 
 ## Extracted from finder (2026-12-18)

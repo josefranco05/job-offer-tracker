@@ -1,7 +1,8 @@
 # User Guide
 
-How to install, run and tune the **finder**: the tool that searches the web for remote jobs open
-to candidates in Colombia and keeps the ones worth your time.
+How to install, run and tune the **finder**, the tool that searches the web for remote jobs open
+to candidates in Colombia and keeps the ones worth your time, and how to use the **tailor**, which
+builds a truthful CV for one of those offers (§11).
 
 For how the code works inside, see [ARCHITECTURE.md](ARCHITECTURE.md). For the rules the tool
 follows, see [CLAUDE.md](CLAUDE.md).
@@ -20,6 +21,7 @@ follows, see [CLAUDE.md](CLAUDE.md).
 8. [Looking at the data with SQL](#8-looking-at-the-data-with-sql)
 9. [Troubleshooting](#9-troubleshooting)
 10. [What the tool will never do](#10-what-the-tool-will-never-do)
+11. [Tailoring a CV for one offer](#11-tailoring-a-cv-for-one-offer)
 
 ---
 
@@ -644,4 +646,124 @@ These rules are fixed. There are no settings to turn them off:
 - **Visit blocklisted sites** (LinkedIn, Indeed, Glassdoor, ZipRecruiter, plus anything you add).
 
 The finder also doesn't rank offers, tailor your CV or apply. Those are separate components of the
-larger system.
+larger system; the tailor is described next.
+
+---
+
+## 11. Tailoring a CV for one offer
+
+The tailor takes one offer and your **master profile** and writes a CV for that offer. It picks,
+orders and rephrases what your profile says. It never adds an employer, title, date, number,
+technology or responsibility that isn't in the profile, and you review every CV before it's final.
+
+It uses the same database and LLM settings as the finder (`FINDER_DATABASE_URL`, `FINDER_LLM_*`).
+`tailor make` needs the LLM. Rendering a draft, checking it and approving it don't.
+
+### 11.1 Set up your profile (once)
+
+```bash
+mkdir profile
+cp examples/master.example.yaml profile/master.yaml   # then replace the example with your data
+uv run alembic upgrade head                           # creates the tailor tables
+uv run tailor profile validate
+uv run tailor profile stats
+```
+
+`profile/` and `out/` are gitignored. Never move your profile or CVs anywhere else in the
+repository: it's public.
+
+The profile is a database of facts, not a CV:
+
+- **One fact per achievement**, with an `id`, the `text` as you'd say it, the `skills` it shows (by
+  skill id), its `metrics` (every number in the text, written the same way, e.g. `"40%"`), and its
+  `scope`: `contributed`, `built`, `owned` or `led`. The scope decides which verbs the CV may use: a
+  `contributed` fact can't become "Led ...".
+- **Skills** have a `name` and `aliases`. Add the other names offers use for the same thing
+  (`k8s` for Kubernetes, `Postgres` for PostgreSQL). The CV uses an offer's wording only when it's an
+  alias you listed.
+- `titles_alt` lists other honest titles for a role, e.g. "Backend Engineer" for "Software
+  Engineer II".
+- Facts, skills and roles get short ids in `lower-case-with-dashes`, unique across the file.
+
+`profile validate` reports broken ids, unknown skills, bad dates and numbers that don't match the
+metrics. It also warns about facts with no skills and skills no fact uses. It shows where each
+problem is, never your text.
+
+### 11.2 Make a CV
+
+```bash
+uv run tailor make <offer_id>                                  # an offer the finder stored
+uv run tailor make --file posting.txt --company "Acme" --title "Senior Backend Engineer"
+```
+
+| Option | |
+|---|---|
+| `--lang en\|es` | CV language. By default, the posting's language. |
+| `--pages 1\|2` | Page limit (default 2). |
+| `--cover-note` | Also write a short cover note (120–180 words) in `cover_note.md`. |
+| `--no-review` | Skip the extra LLM check for lines that may say more than their sources. |
+| `--no-render` | Stop at the draft. |
+
+It takes well under a minute and usually costs a fraction of a cent. The analysis of a posting is
+cached, so making a second CV for the same offer costs less. It creates
+`out/<date>_<company>_<title>/` with:
+
+- `draft.yaml`: the CV content. **This is the file you edit.**
+- `coverage.md`: each requirement of the offer marked covered (with the line that covers it),
+  partial or gap, gaps on must-haves first. It also lists lines that were dropped or added and the
+  review's warnings. Use it to prepare interviews. Gaps stay out of the CV.
+- `cv.pdf` and `<Name>_<Surname>_CV_<Company>.pdf` (the file to send), if the draft is valid and
+  passes the ATS check.
+
+### 11.3 Edit, check, render
+
+`draft.yaml` lists, for every line, the profile ids it comes from (`sources`). Edit the text freely,
+but keep it true to those facts. Then:
+
+```bash
+uv run tailor check out/<folder>/draft.yaml          # errors and warnings; --llm adds the LLM review
+uv run tailor render out/<folder>/draft.yaml         # check + PDF + ATS check
+```
+
+**Errors** block rendering: a line without sources, a number or technology the cited facts don't
+have, a verb stronger than the facts' scope ("Led" on a `contributed` fact), a company or title not
+in the profile. **Warnings** don't: long bullets, the same opening verb twice, a possible overstatement
+flagged by the LLM.
+
+If the CV doesn't fit the page limit, `render` leaves out projects first, then bullets from older
+roles, and says what it left out. The ATS check reads the PDF back the way an applicant tracking
+system would. It fails if your name, email, a heading, a company or a date can't be read. It also
+lists which of the offer's keywords appear in the CV.
+
+You can also write a draft by hand (copy one from `make`) and `render` it, without the LLM.
+
+### 11.4 Approve, list, open
+
+```bash
+uv run tailor approve out/<folder>/draft.yaml   # only after rendering the current version
+uv run tailor list [--status draft|approved]
+uv run tailor open <offer_id>                   # opens the latest PDF for that offer
+```
+
+`approve` only records your decision. Nothing is sent or submitted anywhere. If you edit the draft
+after approving it, render it again: the CV goes back to `draft` until you approve it again.
+
+### 11.5 Settings
+
+| Variable | Default | |
+|---|---|---|
+| `TAILOR_PROFILE_PATH` | `profile/master.yaml` | Your master profile. |
+| `TAILOR_OUTPUT_DIR` | `out` | Where drafts and PDFs go. |
+| `TAILOR_WRITE_MODEL` | empty | A stronger model for the writing step only. Blank uses `FINDER_LLM_MODEL`. |
+| `TAILOR_MAX_LLM_CALLS` | `20` | LLM requests per command, retries included. |
+| `TAILOR_LOG_LEVEL` | `WARNING` | Logs show ids, counts and reasons, never CV or profile text. |
+
+### 11.6 Troubleshooting
+
+- **"No LLM configured"**: set `FINDER_LLM_API_KEY` and `FINDER_LLM_MODEL` in `.env`.
+- **"Profile problems"**: run `tailor profile validate` and fix the places it lists.
+- **"Not rendered: fix the errors above"**: edit `draft.yaml` (or the profile, if a fact is
+  missing something true), then `render` again.
+- **"The draft changed since its PDF was rendered"**: run `tailor render` before `approve`.
+- **"Database error. Is it running ... and migrated ...?"**: start Docker Desktop and run
+  `docker compose up -d`, then `uv run alembic upgrade head`.

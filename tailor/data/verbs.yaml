@@ -1,0 +1,27 @@
+# Verbs by the scope they claim (tailor/CLAUDE.md §6.4). A CV line may use a verb only if at least
+# one fact it cites has that scope or a stronger one: contributed < built < owned < led.
+# Verbs not listed here claim nothing in particular and are always allowed.
+# Past forms only, written without accents (matching folds accents and case). Present forms and
+# nouns such as "lead" or "design" are left out on purpose: they're too often not verbs.
+# Spanish: first person and third person preterite, minus forms that are also common nouns
+# (desarrollo, diseño, impulso, apoyo) or verbs of opinion (creo).
+
+led:
+  en: [led, headed, directed, managed, spearheaded, supervised, chaired]
+  es: [lidere, lidero, dirigi, dirigio, encabece, encabezo, supervise, superviso, gestione, gestiono]
+
+owned:
+  en: [owned, drove, architected, championed, oversaw, established, coordinated, orchestrated, founded]
+  es: [coordine, coordino, impulse, estableci, establecio, asumi, asumio, funde, fundo]
+
+built:
+  en: [built, developed, designed, implemented, created, engineered, wrote, rewrote, shipped,
+       launched, delivered, migrated, automated, introduced, deployed, integrated, refactored,
+       optimized, scaled, modernized, redesigned]
+  es: [construi, construyo, desarrolle, disene, implemente, implemento, cree, escribi, escribio,
+       reescribi, reescribio, lance, lanzo, entregue, entrego, migre, migro, automatice, automatizo, introduje, introdujo, desplegue, desplego, integre, integro,
+       optimice, optimizo, escale, escalo, redisene, modernice, modernizo]
+
+contributed:
+  en: [contributed, collaborated, assisted, supported, participated, helped]
+  es: [contribui, contribuyo, colabore, colaboro, apoye, participe, participo, ayude, ayudo]

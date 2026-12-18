@@ -8,3 +8,9 @@ __pycache__/
 dist/
 build/
 *.egg-info/
+
+# Tailor: the owner's real profile, generated CVs and PDFs never go in the repo.
+profile/
+out/
+*.pdf
+!tests/**/*.pdf
