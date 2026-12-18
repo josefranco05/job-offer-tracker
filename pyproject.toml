@@ -25,8 +25,8 @@ dependencies = [
 ]
 
 [project.scripts]
-finder = "finder.cli:app"
-tailor = "tailor.cli:app"
+finder = "cli.finder:app"
+tailor = "cli.tailor:app"
 
 [build-system]
 requires = ["uv_build>=0.12.7,<0.13.0"]
@@ -34,7 +34,7 @@ build-backend = "uv_build"
 
 [tool.uv.build-backend]
 module-root = ""
-module-name = ["finder", "tailor", "llm", "db", "schemas", "web"]
+module-name = ["cli", "finder", "tailor", "llm", "db", "schemas", "web"]
 
 [tool.ruff]
 line-length = 100
@@ -53,12 +53,12 @@ ignore = ["PLR0913"]
 [tool.mypy]
 python_version = "3.15"
 plugins = ["pydantic.mypy"]
-files = ["finder", "tailor", "llm", "db", "schemas", "web", "tests", "migrations"]
+files = ["cli", "finder", "tailor", "llm", "db", "schemas", "web", "tests", "migrations"]
 # Pytest needs the name conftest.py in both folders; mypy can't have two modules called conftest.
 exclude = ["^tests/tailor/conftest\\.py$"]
 
 [[tool.mypy.overrides]]
-module = ["finder.*", "tailor.*", "llm.*", "db.*", "schemas.*", "web.*"]
+module = ["cli.*", "finder.*", "tailor.*", "llm.*", "db.*", "schemas.*", "web.*"]
 strict = true
 
 [[tool.mypy.overrides]]

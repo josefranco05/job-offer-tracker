@@ -1,5 +1,15 @@
 # Changelog
 
+# CLI (shared)
+
+## Extracted from the components (2026-12-18)
+
+- The command-line apps moved to a top-level `cli/` package: `finder/cli.py` → `cli/finder.py`,
+  `tailor/cli.py` → `cli/tailor.py`. The `finder` and `tailor` commands and their options are
+  unchanged.
+- `cli/` is the top layer: it may import every component and shared package, and nothing imports
+  it. It's the only package that imports Typer. `tests/test_layering.py` checks both.
+
 # Tailor
 
 ## Milestone 7 — URL input (2026-12-18)

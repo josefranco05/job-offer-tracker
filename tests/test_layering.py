@@ -2,6 +2,7 @@
 
 Shared packages (``db``, ``schemas``, ``llm``, ``web``) are used by every component, so they import
 none of them. Components don't import each other: what two of them need goes in a shared package.
+``cli`` sits on top: it may import everything, nothing imports it, and it's the only user of Typer.
 """
 
 from __future__ import annotations
@@ -14,7 +15,7 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 COMPONENTS = {"finder", "tailor", "scorer"}
 SHARED = {"db", "schemas", "llm", "web"}
-OURS = COMPONENTS | SHARED
+OURS = COMPONENTS | SHARED | {"cli"}
 
 # Package -> the packages of ours it may import (besides itself).
 ALLOWED: dict[str, set[str]] = {
@@ -25,6 +26,7 @@ ALLOWED: dict[str, set[str]] = {
     "web": {"db", "schemas", "llm"},
     "finder": SHARED,
     "tailor": SHARED,
+    "cli": COMPONENTS | SHARED,
 }
 
 
@@ -47,3 +49,8 @@ def _imports(package: str) -> list[tuple[str, str]]:
 def test_package_imports_only_what_it_may(package: str) -> None:
     forbidden = OURS - ALLOWED[package] - {package}
     assert [f"{name}: {top}" for name, top in _imports(package) if top in forbidden] == []
+
+
+@pytest.mark.parametrize("package", sorted(set(ALLOWED) - {"cli"}))
+def test_only_the_cli_parses_command_lines(package: str) -> None:
+    assert [name for name, top in _imports(package) if top in {"typer", "click"}] == []

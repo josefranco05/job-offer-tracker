@@ -12,9 +12,9 @@ from alembic.config import Config
 from fakes import load_fixture
 from typer.testing import CliRunner
 
+from cli import finder as finder_cli
+from cli.finder import EXIT_FAILURE, app
 from db.engine import create_engine
-from finder import cli
-from finder.cli import EXIT_FAILURE, app
 from finder.seeds import load_seeds
 
 runner = CliRunner()
@@ -107,7 +107,9 @@ def test_show_reports_unreachable_database(
 ) -> None:
     monkeypatch.setenv("FINDER_DATABASE_URL", "postgresql+psycopg://x:y@127.0.0.1:1/none")
     # Windows retries refused connections until the timeout; keep the test fast.
-    monkeypatch.setattr(cli, "create_engine", functools.partial(create_engine, connect_timeout=1))
+    monkeypatch.setattr(
+        finder_cli, "create_engine", functools.partial(create_engine, connect_timeout=1)
+    )
     result = runner.invoke(app, ["show"])
     assert result.exit_code == EXIT_FAILURE
     assert "Database unavailable" in result.output

@@ -1,4 +1,4 @@
-"""Typer CLI (CLAUDE.md §8)."""
+"""The ``finder`` command (finder/CLAUDE.md §8). The work is in ``finder.runs`` and friends."""
 
 from __future__ import annotations
 

@@ -10,9 +10,9 @@ from fakes import ScriptedLLM
 from tailor_support import EXAMPLE, FIXTURES, fixture_analysis, make_draft, valid_content
 from typer.testing import CliRunner
 
+from cli.tailor import app
 from schemas.analysis import OfferAnalysis
 from tailor import make as make_module
-from tailor.cli import app
 from tailor.draft import CVContent, load_draft, save_draft
 from tailor.profile import ProfileIndex
 from tailor.review import ReviewAnswer

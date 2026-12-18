@@ -65,7 +65,6 @@ Keep dependencies minimal. Ask before adding anything not listed here.
 finder/
   __init__.py
   config.py              # pydantic-settings; env vars prefixed FINDER_
-  cli.py                 # typer app: run, poll-feeds, discover-boards, poll-ats, crawl, seed, show, stats, explain
   roles.py               # target-role title filter
   sources/
     base.py              # SourceAdapter protocol
@@ -102,6 +101,8 @@ db/                      # shared by every component (top level, not part of fin
   engine.py              # create_engine, session_scope
   models.py              # SQLAlchemy tables
   aio.py                 # event loop that async psycopg can use on Windows
+cli/                     # command-line apps (top level): imports components, nothing imports it
+  finder.py              # typer app: run, poll-feeds, discover-boards, poll-ats, crawl, seed, show, stats, explain
 schemas/                 # shared by every component (top level, not part of finder)
   offer.py               # Offer, Eligibility, Salary (pydantic)
   posting.py             # RawPosting: a posting's fields before normalization

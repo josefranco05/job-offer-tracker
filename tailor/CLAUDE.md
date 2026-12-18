@@ -50,7 +50,7 @@ Add the new variables to `.env.example`.
 - Record each call yourself in `tailor/store.py`: `session.add(LlmCall(crawl_run_id=None, **asdict(call)))`.
 
 **Packaging** (`pyproject.toml`):
-- add `"tailor"` to `module-name`, and `tailor = "tailor.cli:app"` to `[project.scripts]`;
+- add `"tailor"` to `module-name`, and `tailor = "cli.tailor:app"` to `[project.scripts]` (the command lives in the top-level `cli/` package, `cli/tailor.py`);
 - add `tailor` to mypy `files`, and `tailor.*` to the strict override;
 - new dependencies: `typst` (Python package, compiles in-process) and `pypdf`. No others without asking.
 
@@ -59,13 +59,14 @@ Add the new variables to `.env.example`.
 **Layout**
 ```
 tailor/
-  CLAUDE.md  __init__.py  py.typed  config.py  cli.py  store.py  text.py
+  CLAUDE.md  __init__.py  py.typed  config.py  store.py  text.py
   profile.py                           # load YAML -> schemas.profile, checks, alias index (§5)
   offer.py   analyze.py                # §6.1
   select.py  write.py  validate.py  coverage.py  draft.py
   render/    typst.py  ats_check.py    # §7
   templates/ cv.typ
   data/      tech_terms.txt  verbs.yaml
+cli/tailor.py                          # the `tailor` command (§8)
 schemas/profile.py  schemas/analysis.py
 db/convert.py                          # row_to_offer, moved from finder/store.py
 examples/master.example.yaml           # fictional, complete; used by tests and docs

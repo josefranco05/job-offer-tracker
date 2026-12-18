@@ -87,10 +87,10 @@ ARCHITECTURE.md §2.3 has the full module map. This section covers how the piece
 
 | File | Role |
 |---|---|
-| `finder/cli.py` | Typer commands. Thin: parse options, call `runs.py`, print tables. Heavy modules are imported inside the commands to keep `--help` fast. |
+| `cli/finder.py` | The `finder` command (Typer). Thin: parse options, call `runs.py`, print tables. Heavy modules are imported inside the commands to keep `--help` fast. |
 | `finder/runs.py` | Loads `config/`, opens a `Context` (database engine, fetcher, LLM budget), and has one function per stage. `run_everything()` is `finder run`. |
 | `finder/pipeline.py` | The stage bodies: `poll_feeds()`, `discover_boards()`, `poll_ats()`, and the `crawl_runs` bookkeeping. |
-| `tailor/cli.py` | Typer commands for the tailor. Thin like finder's: database access goes through `_db()`, which turns connection and schema errors into one message. |
+| `cli/tailor.py` | The `tailor` command. Thin like finder's: database access goes through `_db()`, which turns connection and schema errors into one message. |
 | `tailor/make.py` | `make_cv()` (the whole pipeline for one offer), `render_draft()`, `open_providers()` (LLM providers, budget and call logging). |
 
 ### 3.2 Two paths into the database
@@ -144,13 +144,14 @@ with `make_fetcher`).
 - `db/models.py` (top level, shared): SQLAlchemy 2.0 tables for every component. Enumerations are
   `TEXT + CHECK`, not Postgres enums. Engine and sessions are in `db/engine.py`.
 - `schemas/`, `db/`, `llm/` and `web/` never import from a component; `db` may import `schemas`,
-  and `web` may import `db`, `schemas` and `llm`. `tests/test_layering.py` enforces this.
+  and `web` may import `db`, `schemas` and `llm`. `cli/` sits on top: it may import everything,
+  and nothing imports it. `tests/test_layering.py` enforces this.
 - `finder/store.py`: converts between rows and models, and handles upserts and merges.
 
 ### 3.5 Where the judgment calls are
 
 ```bash
-grep -rn "DECISION:" finder tailor llm db schemas web
+grep -rn "DECISION:" cli finder tailor llm db schemas web
 ```
 
 There are about 40 of these comments. Read the ones in a module before you change it: they explain
@@ -203,7 +204,7 @@ uv run pytest -q
 | Tool | Config (in `pyproject.toml`) |
 |---|---|
 | ruff | line length 100; rules `E W F I B UP SIM RUF ASYNC PL N`; tests may use magic numbers and Unicode dashes. Markdown isn't formatted. |
-| mypy | **strict** on `finder/`, `tailor/`, `llm/`, `db/`, `schemas/` and `web/`, also checks `tests/` and `migrations/`; Pydantic plugin on. `tests/tailor/conftest.py` is excluded (mypy sees two modules named `conftest`); pytest still loads it. |
+| mypy | **strict** on `cli/`, `finder/`, `tailor/`, `llm/`, `db/`, `schemas/` and `web/`, also checks `tests/` and `migrations/`; Pydantic plugin on. `tests/tailor/conftest.py` is excluded (mypy sees two modules named `conftest`); pytest still loads it. |
 | pytest | `asyncio_mode = "auto"` (no `@pytest.mark.asyncio` needed); one session event loop. |
 
 ### Running parts of the test suite
@@ -351,7 +352,7 @@ Canada)", Spanish phrasing, "anywhere" used in a product sentence).
 
 ### Typing
 
-- `mypy --strict` must pass on `finder/`, `tailor/`, `llm/`, `db/`, `schemas/` and `web/`. No bare `Any` in public signatures unless it's real JSON.
+- `mypy --strict` must pass on `cli/`, `finder/`, `tailor/`, `llm/`, `db/`, `schemas/` and `web/`. No bare `Any` in public signatures unless it's real JSON.
 - For an error that only Pylance (VS Code) reports and mypy doesn't, use
   `# pyright: ignore[<rule>]`. A bare `# type: ignore` fails strict mypy as an unused ignore.
 
@@ -422,7 +423,7 @@ where it happens:
    - `finder/feeds/config.py`: add it to `FeedName`, `FEED_NAMES`, and a field on `FeedsConfig`
      (with its own config model if it takes options);
    - `finder/feeds/__init__.py`: a `case` in `make_feed()`;
-   - `finder/cli.py`: the `Feed` enum used by `poll-feeds --feed`;
+   - `cli/finder.py`: the `Feed` enum used by `poll-feeds --feed`;
    - `config/feeds.yaml`: an entry with a comment;
    - `finder/freshness.py`: add it to `UNCHECKABLE_FEEDS` if its offer pages can't be checked for a
      404 (as with Hacker News comments).
@@ -444,7 +445,7 @@ ones matter most.
    - `finder/seeds.py`: `AtsName` and `ATS_NAMES`;
    - `finder/sources/registry.py`: `ADAPTERS`, plus URL patterns in `_URL_PATTERNS` (board pages
      and API URLs) so links in offers and embeds on career pages are recognized;
-   - `finder/cli.py`: the `Ats` enum;
+   - `cli/finder.py`: the `Ats` enum;
    - `finder/crawl/crawler.py`: remove it from the unsupported-ATS pattern;
    - `finder/sources/boards.py`: check how slugs are guessed for it.
 4. Test it: a fixture in `tests/fixtures/ats/`, parsing tests in `tests/test_sources.py`, and URL
@@ -490,12 +491,16 @@ New `Literal` values in `schemas/offer.py` change CHECK constraints, so they nee
 
 ### 7.6 Add or change a CLI command
 
-- Keep the command thin: options and printing in `cli.py`, work in `runs.py` or `pipeline.py`.
+- Commands live in the top-level `cli/` package, one module per component (`cli/finder.py`,
+  `cli/tailor.py`). Only `cli/` imports Typer, and no package imports `cli/`
+  (`tests/test_layering.py`).
+- Keep the command thin: options and printing in `cli/`, work in the component (`runs.py`,
+  `pipeline.py`, `tailor/make.py`).
 - Import heavy modules inside the command function (`# noqa: PLC0415`).
 - Go through `_run()` (database, fetcher and LLM budget) or `_run_db()` (database only): they turn
   connection and schema errors into readable messages.
 - Exit with code 1 on failure (`_fail()` or `typer.Exit(code=EXIT_FAILURE)`).
-- Test it in `tests/test_cli.py` with Typer's `CliRunner`.
+- Test it in `tests/test_cli.py` (or `tests/tailor/test_tailor_cli.py`) with Typer's `CliRunner`.
 
 ### 7.7 Use the LLM for something new
 
@@ -560,6 +565,6 @@ New `Literal` values in `schemas/offer.py` change CHECK constraints, so they nee
 - [ ] No new dependency without approval; `uv.lock` committed with `pyproject.toml`.
 - [ ] Schema changes have a reviewed Alembic migration.
 - [ ] No secrets, `.env` or personal data committed; nothing under `profile/` or `out/`.
-- [ ] Components import only `db`, `schemas`, `llm` and `web`, never each other.
+- [ ] Components import only `db`, `schemas`, `llm` and `web`, never each other or `cli`.
 - [ ] CHANGELOG.md updated; ARCHITECTURE.md / USER_GUIDE.md updated if structure or user-facing
       behavior changed.

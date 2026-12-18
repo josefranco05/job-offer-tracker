@@ -14,9 +14,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine
 from typer.testing import CliRunner
 
+from cli.finder import app
 from db.engine import session_scope
 from db.models import Company, CrawlRun, OfferRow
-from finder.cli import app
 from finder.feeds.config import FeedsConfig
 from finder.pipeline import poll_feeds
 from finder.roles import RoleConfig, RoleFilter

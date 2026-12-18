@@ -76,7 +76,7 @@ flowchart LR
 
 | Path | Responsibility |
 |---|---|
-| `finder/cli.py` | Typer app; commands from CLAUDE.md §8. Heavy imports are lazy. |
+| `cli/finder.py` (top level) | The `finder` command: Typer app, commands from finder/CLAUDE.md §8. Heavy imports are lazy. `cli/` is the top layer: it imports components, nothing imports it. |
 | `finder/runs.py` | Loads `config/`, opens database + fetcher, one function per stage, `finder run`. |
 | `finder/config.py` | `FinderSettings` (pydantic-settings), env vars prefixed `FINDER_`, `.env` support. |
 | `finder/pipeline.py` | `poll_feeds()`, `discover_boards()`, `poll_ats()`, `crawl_runs` bookkeeping. |
@@ -101,7 +101,7 @@ flowchart LR
 | `finder/log.py` | JSON log formatter: `log.info("skip", extra={"reason": ...})`. |
 | `schemas/profile.py`, `schemas/analysis.py` | The master profile schema and `OfferAnalysis`, shared because the scorer will read them too. |
 | `db/convert.py` | `row_to_offer()`: an `offers` row → `schemas.Offer`. Used by finder and tailor. |
-| `tailor/cli.py`, `tailor/make.py` | Tailor commands; `make_cv()` runs the pipeline for one offer, `render_draft()` the render + ATS check. |
+| `cli/tailor.py` (top level), `tailor/make.py` | The `tailor` command; `make_cv()` runs the pipeline for one offer, `render_draft()` the render + ATS check. |
 | `tailor/profile.py`, `tailor/text.py` | Load and check the master profile, build the `ProfileIndex` (aliases, recency). Text helpers: `fold`, number and unit parsing, technology matching. |
 | `tailor/offer.py`, `tailor/offer_url.py`, `tailor/analyze.py` | Offer from the DB, a file or a URL (read through `web/`); `tailor_analyze` with verbatim filtering and caching. |
 | `tailor/select.py`, `tailor/write.py` | Deterministic fact selection; `tailor_write` with one retry, then drop what's still invalid. Cover note. |
@@ -280,7 +280,7 @@ Notes:
 sequenceDiagram
     autonumber
     actor U as User
-    participant CLI as cli.py
+    participant CLI as cli/finder.py
     participant P as pipeline.poll_ats
     participant A as ATS adapter
     participant F as Fetcher

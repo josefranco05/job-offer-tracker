@@ -1,4 +1,4 @@
-"""Typer CLI (tailor/CLAUDE.md §8). Thin: the work is in ``tailor.make`` and friends."""
+"""The ``tailor`` command (tailor/CLAUDE.md §8). The work is in ``tailor.make`` and friends."""
 
 from __future__ import annotations
 
