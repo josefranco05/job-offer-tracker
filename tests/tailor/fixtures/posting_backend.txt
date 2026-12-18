@@ -1,0 +1,17 @@
+Senior Python Engineer
+Acme Pagos is a payments company (fictional) hiring a remote Senior Python Engineer, open to candidates in Latin America.
+
+What you'll do
+- Design and build the services behind card payments and payouts.
+- Own reliability and performance of our ledger.
+
+What we're looking for
+- 5+ years building backend services in Python
+- Strong experience with Postgres and data modeling
+- Experience running services on Kubernetes in AWS
+- Experience with Rust
+
+Nice to have
+- Familiarity with Kafka or other event streaming
+
+Also: excellent written English, since the team is spread across time zones.

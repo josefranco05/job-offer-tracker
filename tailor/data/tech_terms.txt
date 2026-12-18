@@ -1,0 +1,251 @@
+# Technologies a CV line might name. A line that names one the profile doesn't list is an error
+# (tailor/CLAUDE.md §6.4). Profile skill names and aliases are added to this list at run time.
+# One term per line; matching ignores case and accents, except terms of up to 3 characters that
+# contain a capital letter, which must match exactly (so "go" the verb isn't Go the language).
+# Leave out words that are also ordinary English (Express, Swift, Chef, Puppet, Salt, Make, Elm).
+
+# Languages
+Python
+Java
+Kotlin
+Scala
+Go
+Golang
+Rust
+Ruby
+PHP
+Perl
+C++
+C#
+TypeScript
+JavaScript
+Elixir
+Erlang
+Haskell
+Clojure
+Dart
+Lua
+Julia
+MATLAB
+Bash
+PowerShell
+Solidity
+Objective-C
+COBOL
+Fortran
+
+# Web and backend frameworks
+Django
+Flask
+FastAPI
+Starlette
+Tornado
+Pyramid
+Spring Boot
+Spring Framework
+Quarkus
+Micronaut
+Ruby on Rails
+Rails
+Laravel
+Symfony
+Node.js
+NestJS
+Express.js
+Koa
+Deno
+Phoenix Framework
+ASP.NET
+.NET
+Echo framework
+Actix
+React
+Next.js
+Vue
+Vue.js
+Nuxt
+Angular
+Svelte
+SvelteKit
+Remix
+jQuery
+Redux
+Tailwind
+Bootstrap
+Flutter
+React Native
+SwiftUI
+Celery
+Dramatiq
+SQLAlchemy
+Pydantic
+Alembic
+Hibernate
+Prisma
+TypeORM
+Sequelize
+GraphQL
+gRPC
+Protobuf
+Thrift
+OpenAPI
+Swagger
+WebSockets
+tRPC
+
+# Data stores and data tools
+PostgreSQL
+Postgres
+MySQL
+MariaDB
+SQLite
+Oracle Database
+SQL Server
+MongoDB
+DynamoDB
+Cassandra
+ScyllaDB
+CockroachDB
+Redis
+Memcached
+Elasticsearch
+OpenSearch
+Solr
+Neo4j
+ClickHouse
+TimescaleDB
+InfluxDB
+Snowflake
+BigQuery
+Redshift
+Databricks
+Delta Lake
+Apache Iceberg
+Hudi
+Kafka
+Kinesis
+RabbitMQ
+ActiveMQ
+NATS
+Apache Pulsar
+Spark
+PySpark
+Flink
+Apache Beam
+Hadoop
+Apache Hive
+Presto
+Trino
+Airflow
+Dagster
+Prefect
+Luigi
+dbt
+Fivetran
+Airbyte
+Looker
+Tableau
+Power BI
+Metabase
+Superset
+pandas
+Polars
+NumPy
+Dask
+DuckDB
+
+# Cloud
+AWS
+Amazon Web Services
+GCP
+Google Cloud
+Azure
+Lambda
+EC2
+ECS
+EKS
+Fargate
+S3
+SQS
+SNS
+CloudFormation
+Cloud Run
+Cloud Functions
+GKE
+AKS
+Heroku
+Vercel
+Netlify
+Cloudflare
+DigitalOcean
+Firebase
+Supabase
+
+# DevOps and observability
+Docker
+Kubernetes
+K8s
+Helm
+Terraform
+Pulumi
+Ansible
+Packer
+Vagrant
+Jenkins
+GitHub Actions
+GitLab CI
+CircleCI
+Travis CI
+Argo CD
+ArgoCD
+FluxCD
+Spinnaker
+Istio
+Linkerd
+Envoy
+Nginx
+HAProxy
+Prometheus
+Grafana
+Datadog
+New Relic
+Sentry
+Splunk
+OpenTelemetry
+Jaeger
+Zipkin
+Kibana
+Logstash
+PagerDuty
+HashiCorp Vault
+HashiCorp Consul
+
+# AI and ML
+TensorFlow
+PyTorch
+Keras
+scikit-learn
+XGBoost
+LightGBM
+Hugging Face
+LangChain
+LlamaIndex
+OpenAI API
+MLflow
+Kubeflow
+SageMaker
+Vertex AI
+
+# Tools
+pytest
+unittest
+Selenium
+Playwright
+Cypress
+Jest
+Mocha
+JUnit
+Git
+Jira
+Postman
+Linux

@@ -1,4 +1,8 @@
-"""The shared packages are used by every component, so they must not depend on any of them."""
+"""Import rules between packages.
+
+Shared packages (``db``, ``schemas``, ``llm``) are used by every component, so they import none of
+them. Components don't import each other: what two of them need goes in a shared package.
+"""
 
 from __future__ import annotations
 
@@ -9,12 +13,16 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 COMPONENTS = {"finder", "tailor", "scorer"}
+SHARED = {"db", "schemas", "llm"}
+OURS = COMPONENTS | SHARED
 
-# Shared package -> the other shared packages it may import.
-ALLOWED = {
-    "schemas": set[str](),
-    "llm": set[str](),
+# Package -> the packages of ours it may import (besides itself).
+ALLOWED: dict[str, set[str]] = {
+    "schemas": set(),
+    "llm": set(),
     "db": {"schemas"},
+    "finder": SHARED,
+    "tailor": SHARED,
 }
 
 
@@ -29,11 +37,11 @@ def _imports(package: str) -> list[tuple[str, str]]:
                     modules = [module]
                 case _:
                     continue
-            found += [(path.name, m.split(".")[0]) for m in modules]
+            found += [(path.relative_to(ROOT).as_posix(), m.split(".")[0]) for m in modules]
     return found
 
 
 @pytest.mark.parametrize("package", sorted(ALLOWED))
-def test_shared_package_imports_no_component(package: str) -> None:
-    forbidden = COMPONENTS | (set(ALLOWED) - ALLOWED[package] - {package})
+def test_package_imports_only_what_it_may(package: str) -> None:
+    forbidden = OURS - ALLOWED[package] - {package}
     assert [f"{name}: {top}" for name, top in _imports(package) if top in forbidden] == []

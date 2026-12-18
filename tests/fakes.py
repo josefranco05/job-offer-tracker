@@ -110,5 +110,38 @@ class FakeLLM:
         self.closed = True
 
 
+class ScriptedLLM:
+    """``LLMProvider`` that answers each schema from its own queue, in order.
+
+    ``answers`` maps a schema to what the next calls for it return (or raise). A call for a schema
+    with an empty queue fails the test.
+    """
+
+    def __init__(self, answers: dict[type[BaseModel], list[BaseModel | Exception]]) -> None:
+        self.answers = {schema: list(queue) for schema, queue in answers.items()}
+        self.prompts: list[Prompt] = []
+        self.closed = False
+
+    @property
+    def calls_made(self) -> int:
+        return len(self.prompts)
+
+    def purposes(self) -> list[str]:
+        return [p.purpose for p in self.prompts]
+
+    async def structured[T: BaseModel](self, prompt: Prompt, schema: type[T]) -> T:
+        self.prompts.append(prompt)
+        queue = self.answers.get(schema)
+        if not queue:
+            raise AssertionError(f"unexpected LLM call for {schema.__name__}")
+        answer = queue.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return schema.model_validate(answer.model_dump())
+
+    async def aclose(self) -> None:
+        self.closed = True
+
+
 def load_page(name: str) -> str:
     return (FIXTURES / "pages" / name).read_text(encoding="utf-8")

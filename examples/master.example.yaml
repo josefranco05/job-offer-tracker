@@ -1,0 +1,306 @@
+# Fictional master profile: every person, company and school here is made up.
+# Copy it to profile/master.yaml (gitignored) and replace everything with your own facts.
+# It's a database of facts, not a CV: the tailor picks and rephrases from it, never beyond it.
+
+person:
+  name: Valentina Ríos Moreno
+  headline: Senior Backend Engineer
+  location: Medellín, Colombia
+  remote: true
+  email: valentina.rios@example.com
+  phone: "+57 300 000 0000"
+  links:
+    - {label: GitHub, url: "https://github.com/example-vrios"}
+    - {label: LinkedIn, url: "https://www.linkedin.com/in/example-vrios"}
+  work_authorization: Colombian citizen; works as a contractor or through an EOR.
+  languages:
+    - {name: Spanish, level: Native}
+    - {name: English, level: C1}
+
+summaries:
+  - id: sum-backend
+    text: Backend engineer focused on Python services, data pipelines and cloud infrastructure for fintech and logistics.
+    tags: [backend, python, fintech]
+  - id: sum-data
+    text: Data engineer who builds reliable batch and streaming pipelines and the platforms around them.
+    tags: [data, platform]
+  - id: sum-remote
+    text: Has worked remotely with distributed teams in the US and Latin America.
+    tags: [remote]
+
+skills:
+  # languages
+  - {id: python, name: Python, aliases: [Python 3, Py], category: language, level: expert, years: 9}
+  - {id: go, name: Go, aliases: [Golang], category: language, level: working, years: 2}
+  - {id: typescript, name: TypeScript, aliases: [TS], category: language, level: working, years: 3}
+  - {id: sql, name: SQL, aliases: [PL/pgSQL], category: language, level: expert, years: 9}
+  # frameworks
+  - {id: fastapi, name: FastAPI, aliases: [Fast API], category: framework, level: expert, years: 5}
+  - {id: django, name: Django, aliases: [Django REST Framework, DRF], category: framework, level: advanced, years: 4}
+  - {id: sqlalchemy, name: SQLAlchemy, aliases: [], category: framework, level: advanced, years: 5}
+  - {id: celery, name: Celery, aliases: [], category: framework, level: advanced, years: 4}
+  - {id: pytest, name: pytest, aliases: [Pytest], category: tool, level: expert, years: 7}
+  - {id: pandas, name: pandas, aliases: [Pandas], category: data, level: advanced, years: 5}
+  # data
+  - {id: postgresql, name: PostgreSQL, aliases: [Postgres, PSQL], category: data, level: expert, years: 9}
+  - {id: redis, name: Redis, aliases: [], category: data, level: advanced, years: 5}
+  - {id: kafka, name: Kafka, aliases: [Apache Kafka], category: data, level: advanced, years: 3}
+  - {id: airflow, name: Airflow, aliases: [Apache Airflow], category: data, level: advanced, years: 4}
+  - {id: dbt, name: dbt, aliases: [data build tool], category: data, level: working, years: 2}
+  - {id: spark, name: Spark, aliases: [Apache Spark, PySpark], category: data, level: working, years: 2}
+  - {id: bigquery, name: BigQuery, aliases: [Google BigQuery], category: data, level: advanced, years: 3}
+  - {id: elasticsearch, name: Elasticsearch, aliases: [Elastic, OpenSearch], category: data, level: working, years: 2}
+  # cloud
+  - {id: aws, name: AWS, aliases: [Amazon Web Services], category: cloud, level: advanced, years: 6}
+  - {id: aws-lambda, name: AWS Lambda, aliases: [Lambda], category: cloud, level: advanced, years: 4}
+  - {id: gcp, name: Google Cloud, aliases: [GCP, Google Cloud Platform], category: cloud, level: working, years: 3}
+  # devops
+  - {id: docker, name: Docker, aliases: [containers], category: devops, level: expert, years: 7}
+  - {id: kubernetes, name: Kubernetes, aliases: [K8s, EKS], category: devops, level: advanced, years: 4}
+  - {id: terraform, name: Terraform, aliases: [infrastructure as code, IaC], category: devops, level: advanced, years: 4}
+  - {id: github-actions, name: GitHub Actions, aliases: [], category: devops, level: advanced, years: 4}
+  - {id: ci-cd, name: CI/CD, aliases: [continuous integration, continuous delivery], category: practice, level: expert, years: 7}
+  - {id: prometheus, name: Prometheus, aliases: [], category: devops, level: working, years: 3}
+  - {id: grafana, name: Grafana, aliases: [], category: devops, level: working, years: 3}
+  - {id: opentelemetry, name: OpenTelemetry, aliases: [OTel], category: devops, level: working, years: 2}
+  # ai
+  - {id: llm, name: LLM integration, aliases: [LLMs, large language models, OpenAI API], category: ai, level: working, years: 2}
+  # practices
+  - {id: rest, name: REST APIs, aliases: [REST, RESTful APIs, RESTful], category: practice, level: expert, years: 9}
+  - {id: grpc, name: gRPC, aliases: [], category: practice, level: working, years: 2}
+  - {id: graphql, name: GraphQL, aliases: [], category: practice, level: working, years: 2}
+  - {id: microservices, name: Microservices, aliases: [microservice architecture], category: practice, level: advanced, years: 6}
+  - {id: event-driven, name: Event-driven architecture, aliases: [event-driven, event sourcing], category: practice, level: advanced, years: 4}
+  - {id: tdd, name: Test-driven development, aliases: [TDD], category: practice, level: advanced, years: 6}
+  - {id: mentoring, name: Mentoring, aliases: [coaching], category: practice, level: advanced, years: 4}
+  - {id: system-design, name: System design, aliases: [software architecture], category: practice, level: advanced, years: 5}
+
+experience:
+  - id: exp-norte
+    company: Norte Pagos
+    title: Senior Backend Engineer
+    titles_alt: [Senior Software Engineer, Backend Tech Lead]
+    start: 2022-03
+    end: null
+    location: Remote (Medellín, Colombia)
+    industry: fintech
+    context: US payments startup, Series B, about 60 engineers.
+    facts:
+      - id: norte-ledger
+        text: Led the redesign of the payments ledger on PostgreSQL, cutting reconciliation time by 70%.
+        skills: [postgresql, python, system-design]
+        metrics: ["70%"]
+        scope: led
+        tags: [payments, architecture]
+      - id: norte-api
+        text: Built a FastAPI service that handles 1,200 requests per second at peak for card authorizations.
+        skills: [fastapi, python, rest]
+        metrics: ["1,200 requests per second"]
+        scope: built
+        tags: [api, performance]
+      - id: norte-kafka
+        text: Owned the move from nightly batch jobs to Kafka event streams for payment status updates.
+        skills: [kafka, event-driven, python]
+        metrics: []
+        scope: owned
+        tags: [streaming]
+      - id: norte-k8s
+        text: Migrated 14 services to Kubernetes on AWS with Terraform, reducing infrastructure cost by 25%.
+        skills: [kubernetes, aws, terraform, docker]
+        metrics: ["14 services", "25%"]
+        scope: owned
+        tags: [infrastructure, cost]
+      - id: norte-observability
+        text: Introduced OpenTelemetry tracing with Prometheus and Grafana dashboards across the payments platform.
+        skills: [opentelemetry, prometheus, grafana]
+        metrics: []
+        scope: built
+        tags: [observability]
+      - id: norte-mentoring
+        text: Mentored 4 engineers and ran the backend interview loop.
+        skills: [mentoring]
+        metrics: ["4 engineers"]
+        scope: led
+        tags: [leadership]
+      - id: norte-llm
+        text: Contributed to an LLM-based dispute triage tool using the OpenAI API with structured outputs.
+        skills: [llm, python]
+        metrics: []
+        scope: contributed
+        tags: [ai]
+      - id: norte-ci
+        text: Built GitHub Actions pipelines that cut deploy time from 40 minutes to 8 minutes.
+        skills: [github-actions, ci-cd, docker]
+        metrics: ["40 minutes", "8 minutes"]
+        scope: built
+        tags: [delivery]
+
+  - id: exp-cafetal
+    company: Cafetal Logística
+    title: Backend Engineer
+    titles_alt: [Software Engineer II]
+    start: 2019-06
+    end: 2022-02
+    location: Bogotá, Colombia
+    industry: logistics
+    context: Last-mile delivery platform in Colombia and Mexico.
+    facts:
+      - id: cafetal-routing
+        text: Built the route assignment service in Django and Celery for 3 cities.
+        skills: [django, celery, python]
+        metrics: ["3 cities"]
+        scope: built
+        tags: [logistics]
+      - id: cafetal-redis
+        text: Added Redis caching to the tracking API, lowering median latency by 60%.
+        skills: [redis, rest, python]
+        metrics: ["60%"]
+        scope: built
+        tags: [performance]
+      - id: cafetal-search
+        text: Owned the shipment search on Elasticsearch used by the support team.
+        skills: [elasticsearch]
+        metrics: []
+        scope: owned
+        tags: [search]
+      - id: cafetal-graphql
+        text: Contributed GraphQL resolvers to the merchant dashboard backend.
+        skills: [graphql, typescript]
+        metrics: []
+        scope: contributed
+        tags: [api]
+      - id: cafetal-tests
+        text: Raised test coverage of the core services from 45% to 85% with pytest and TDD.
+        skills: [pytest, tdd]
+        metrics: ["45%", "85%"]
+        scope: owned
+        tags: [quality]
+      - id: cafetal-microservices
+        text: Split the monolith into 6 microservices behind a REST gateway.
+        skills: [microservices, rest, docker]
+        metrics: ["6 microservices"]
+        scope: built
+        tags: [architecture]
+      - id: cafetal-grpc
+        text: Built a Go gRPC service for driver location updates.
+        skills: [go, grpc]
+        metrics: []
+        scope: built
+        tags: [realtime]
+
+  - id: exp-andes
+    company: Andes Analítica
+    title: Data Engineer
+    titles_alt: []
+    start: 2017-08
+    end: 2019-05
+    location: Medellín, Colombia
+    industry: analytics
+    context: Analytics consultancy for retail clients.
+    facts:
+      - id: andes-airflow
+        text: Built Airflow pipelines loading 2 TB of retail sales data per month into BigQuery.
+        skills: [airflow, bigquery, python]
+        metrics: ["2 TB"]
+        scope: built
+        tags: [pipelines]
+      - id: andes-spark
+        text: Rewrote the daily aggregation jobs in PySpark, reducing run time by half.
+        skills: [spark, python]
+        metrics: []
+        scope: built
+        tags: [performance]
+      - id: andes-dbt
+        text: Contributed dbt models for the inventory forecasting reports.
+        skills: [dbt, sql]
+        metrics: []
+        scope: contributed
+        tags: [analytics]
+      - id: andes-quality
+        text: Owned data quality checks in pandas and SQL for 12 client datasets.
+        skills: [pandas, sql]
+        metrics: ["12 client datasets"]
+        scope: owned
+        tags: [quality]
+      - id: andes-gcp
+        text: Set up the Google Cloud data warehouse with Terraform.
+        skills: [gcp, terraform, bigquery]
+        metrics: []
+        scope: built
+        tags: [infrastructure]
+      - id: andes-lambda
+        text: Built AWS Lambda functions that ingest supplier files from S3.
+        skills: [aws-lambda, aws, python]
+        metrics: []
+        scope: built
+        tags: [ingestion]
+
+  - id: exp-tropico
+    company: Trópico Software
+    title: Software Developer
+    titles_alt: [Junior Developer]
+    start: 2015-02
+    end: 2017-07
+    location: Medellín, Colombia
+    industry: software services
+    context: Custom software for local businesses.
+    facts:
+      - id: tropico-django
+        text: Built Django web applications for 5 local business clients.
+        skills: [django, python, postgresql]
+        metrics: ["5 local business clients"]
+        scope: built
+        tags: [web]
+      - id: tropico-sql
+        text: Wrote PostgreSQL reports and stored procedures for billing.
+        skills: [postgresql, sql]
+        metrics: []
+        scope: built
+        tags: [reporting]
+      - id: tropico-docker
+        text: Contributed to moving deployments to Docker containers.
+        skills: [docker]
+        metrics: []
+        scope: contributed
+        tags: [devops]
+      - id: tropico-api
+        text: Built REST APIs in Python for a mobile ordering app.
+        skills: [rest, python]
+        metrics: []
+        scope: built
+        tags: [api]
+
+projects:
+  - id: proj-ledgerkit
+    name: ledgerkit
+    url: "https://github.com/example-vrios/ledgerkit"
+    facts:
+      - id: ledgerkit-lib
+        text: Built an open-source Python library for double-entry ledgers on PostgreSQL with SQLAlchemy.
+        skills: [python, postgresql, sqlalchemy]
+        metrics: []
+        scope: owned
+        tags: [open-source]
+  - id: proj-rag
+    name: Docs assistant
+    url: null
+    facts:
+      - id: rag-assistant
+        text: Built a retrieval assistant over internal docs with FastAPI and an LLM API.
+        skills: [fastapi, llm]
+        metrics: []
+        scope: built
+        tags: [ai]
+
+education:
+  - id: edu-systems
+    school: Universidad del Valle de Aburrá
+    degree: B.Sc. Systems Engineering
+    start: 2010-02
+    end: 2014-12
+
+certifications:
+  - id: cert-aws-dev
+    name: AWS Certified Developer – Associate
+    issuer: Amazon Web Services
+    date: 2021-09
