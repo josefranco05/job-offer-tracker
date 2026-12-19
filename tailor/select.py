@@ -7,12 +7,29 @@ from dataclasses import dataclass, field
 
 from candidate.match import match_requirements
 from candidate.profile import FactRef, ProfileIndex
+from common.text import words
 from schemas.analysis import OfferAnalysis
 from schemas.profile import SCOPE_RANK, Summary
 
 MAX_FACTS = {1: 24, 2: 40}
 RECENT_ROLES = 3
 MIN_FACTS_PER_RECENT_ROLE = 2
+
+
+# DECISION: the job title decides, not the LLM, so it's predictable and free. Leads are not here:
+# "Tech Lead" and "Lead Data Engineer" are mostly hands-on. `make --management` overrides it.
+# fmt: off
+MANAGEMENT_WORDS = frozenset({
+    "manager", "director", "head", "chief", "president", "vp", "avp", "svp", "evp",
+    "ceo", "cto", "cio", "cdo",
+    "directora", "gerente", "subgerente", "jefe", "jefa", "coordinador", "coordinadora",
+    "presidente", "presidenta", "vicepresidente", "vicepresidenta",
+})
+# fmt: on
+
+
+def is_management_title(title: str) -> bool:
+    return not MANAGEMENT_WORDS.isdisjoint(words(title))
 
 
 @dataclass(frozen=True)

@@ -29,7 +29,7 @@ from llm.base import LLMError, LLMProvider
 from offers.posting import Posting, PostingError, posting_from_db, posting_from_file
 from tailor import store
 from tailor.config import TailorSettings, get_settings
-from tailor.draft import DraftError, draft_hash, load_draft
+from tailor.draft import DraftError, draft_hash, index_for, load_draft
 from tailor.validate import Finding, Report
 
 app = typer.Typer(
@@ -151,6 +151,10 @@ def make(  # noqa: PLR0917  (Typer maps each parameter to an option)
     cover_note: Annotated[bool, typer.Option(help="Also write a short cover note.")] = False,
     review: Annotated[bool, typer.Option(help="LLM check for overstated lines (warnings).")] = True,
     render: Annotated[bool, typer.Option(help="Render the PDF when the draft is valid.")] = True,
+    management: Annotated[
+        bool | None,
+        typer.Option(help="Show management roles (default: only for management job titles)."),
+    ] = None,
 ) -> None:
     """Make a draft CV for one offer: analyze, select, write, validate, coverage, render."""
     from tailor.make import MakeOptions, make_cv, open_providers  # noqa: PLC0415
@@ -167,6 +171,7 @@ def make(  # noqa: PLR0917  (Typer maps each parameter to an option)
         cover_note=cover_note,
         review=review,
         render=render,
+        management=management,
     )
 
     async def read(engine: AsyncEngine, llm: LLMProvider) -> Posting:
@@ -213,6 +218,8 @@ def make(  # noqa: PLR0917  (Typer maps each parameter to an option)
     except LLMError as exc:
         fail(f"LLM call failed: {exc}")
     typer.echo(f"Draft: {result.out_dir / 'draft.yaml'}")
+    if not result.draft.management:
+        typer.echo("Not a management title: management roles left out (--management shows them).")
     typer.echo(
         f"Analysis {'from cache' if result.analysis_cached else 'new'}; writer attempts "
         f"{result.attempts}; {len(providers.calls)} LLM calls, "
@@ -243,8 +250,8 @@ def check(
 ) -> None:
     """Re-validate a draft after editing it. Exits 1 on errors."""
     settings = get_settings()
-    index = _index(settings)
     loaded = _load(draft)
+    index = index_for(loaded, _index(settings))
     from tailor.validate import validate_draft  # noqa: PLC0415
 
     report = validate_draft(loaded, index)
@@ -328,8 +335,8 @@ def _print_render(outcome: Any) -> None:
 def approve(draft: Annotated[Path, typer.Argument(help="draft.yaml")]) -> None:
     """Mark a rendered CV as approved. Only you decide this; nothing is sent anywhere."""
     settings = get_settings()
-    index = _index(settings)
     loaded = _load(draft)
+    index = index_for(loaded, _index(settings))
     from tailor.validate import validate_draft  # noqa: PLC0415
 
     if not validate_draft(loaded, index).ok:

@@ -13,7 +13,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncEngine
 from tailor_support import valid_content
 
-from candidate.profile import ProfileIndex
+from candidate.profile import ProfileIndex, build_index
 from db.engine import create_engine, session_scope
 from db.llm_calls import record_llm_call
 from db.models import LlmCall, OfferAnalysisRow, TailoredCv
@@ -111,6 +111,57 @@ async def test_end_to_end_offer_to_approved_pdf(
     )
     assert again.analysis_cached
     assert again.out_dir.name.endswith("-2") and again.rendered is None
+
+
+async def test_non_management_offer_never_sees_the_management_role(
+    migrated_engine: AsyncEngine, index: ProfileIndex, tmp_path: Path
+) -> None:
+    profile = index.profile.model_copy(deep=True)
+    engineer = profile.experience[0]
+    manager = engineer.model_copy(
+        update={
+            "id": "exp-manager",
+            "title": "Engineering Manager",
+            "titles_alt": [],
+            "start": "2025-01",
+            "folds_into": engineer.id,
+            "facts": [engineer.facts[0].model_copy(update={"id": "manager-ledger"})],
+        }
+    )
+    engineer.end = "2025-01"
+    profile.experience.insert(0, manager)
+    full = build_index(profile)
+    async with session_scope(migrated_engine) as session:
+        posting = await posting_from_db(session, await _store_offer(migrated_engine))
+
+    async def make(*, management: bool | None, analysis: bool) -> tuple[str, str, bool]:
+        providers = _providers(index, analysis=analysis)
+        result = await make_cv(
+            posting,
+            engine=migrated_engine,
+            providers=providers,
+            index=full,
+            profile_hash="p" * 64,
+            output_dir=tmp_path,
+            model="fake-model",
+            today=TODAY,
+            options=MakeOptions(review=False, management=management),
+        )
+        assert isinstance(providers.llm, ScriptedLLM)
+        # `render` and `check` start from the whole profile again.
+        outcome = render_draft(result.out_dir / "draft.yaml", full)
+        assert outcome.ok and outcome.pdf_path is not None, outcome
+        sent = providers.llm.prompts[-1].user
+        return sent, extract_text(outcome.pdf_path.read_bytes())[0], result.draft.management
+
+    sent, cv, management = await make(management=None, analysis=True)  # Senior Python Engineer
+    assert not management
+    assert "Engineering Manager" not in sent and "Engineering Manager" not in cv
+    assert "Mar 2022 – Present" in cv
+    sent, cv, management = await make(management=True, analysis=False)
+    assert management
+    assert "Engineering Manager" in sent and "Engineering Manager" in cv
+    assert "Mar 2022 – Jan 2025" in cv
 
 
 async def test_unknown_offer_id(migrated_engine: AsyncEngine) -> None:

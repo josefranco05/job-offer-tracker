@@ -177,6 +177,10 @@ check_pdf()      pypdf read-back         tailor/render/ats_check.py
   Its word lists are data: `tailor/data/tech_terms.txt` (technologies beyond the profile's skills)
   and `tailor/data/verbs.yaml` (verb tiers per scope, folded, in English and Spanish). Number
   parsing (`40 %`, `forty percent`, `2x`, `duplicó`) is in `common/text.py`.
+- **Management roles.** `is_management_title()` (`tailor/select.py`) reads the job title. If it isn't a
+  management one, `candidate.profile.without_management()` removes roles with `folds_into` and
+  management summaries before selection, so the writer never sees them. `draft.yaml` records it in
+  `management`, and `index_for()` gives `check`, `render` and `approve` the same view.
 - **Profile → index.** `candidate/profile.py` loads `schemas/profile.py`, checks it and builds a
   `ProfileIndex` (facts with their owner, the alias map, recency). Everything downstream takes
   the index.

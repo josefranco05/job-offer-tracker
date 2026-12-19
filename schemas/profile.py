@@ -75,6 +75,7 @@ class Person(_Strict):
 class Summary(_Strict):
     id: str
     text: str
+    management: bool = False  # only for management offers
     tags: list[str] = Field(default_factory=list)
 
 
@@ -103,6 +104,8 @@ class Experience(_Strict):
     titles_alt: list[str] = Field(default_factory=list)
     start: YearMonth
     end: YearMonth | None = None  # null: current role
+    # A management role: for other offers it's left out, and the role named here runs to its end.
+    folds_into: str | None = None
     location: str
     industry: str | None = None
     context: str | None = None

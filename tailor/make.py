@@ -15,7 +15,7 @@ from typing import Literal
 
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from candidate.profile import ProfileIndex
+from candidate.profile import ProfileIndex, without_management
 from common.text import slug
 from db.engine import session_scope
 from db.llm_calls import record_llm_call
@@ -27,11 +27,11 @@ from schemas.analysis import Language
 from tailor import store
 from tailor.config import TailorSettings
 from tailor.coverage import Coverage, build_coverage, coverage_markdown
-from tailor.draft import Draft, draft_hash, load_draft, save_draft
+from tailor.draft import Draft, draft_hash, index_for, load_draft, save_draft
 from tailor.render.ats_check import AtsReport, Expected, check_pdf
 from tailor.render.typst import Rendered, build_document, render
 from tailor.review import review
-from tailor.select import select_facts
+from tailor.select import is_management_title, select_facts
 from tailor.validate import Finding, Report, Vocabulary, build_vocabulary, validate_draft
 from tailor.write import write_content, write_cover_note, writer_input
 
@@ -88,6 +88,7 @@ class MakeOptions:
     cover_note: bool = False
     review: bool = True
     render: bool = True
+    management: bool | None = None  # default: whether the job title is a management one
 
 
 @dataclass
@@ -118,6 +119,11 @@ async def make_cv(
 ) -> MakeResult:
     analysis, cached = await get_analysis(engine, posting, providers.llm, model)
     language = options.language or analysis.language
+    management = options.management
+    if management is None:
+        management = is_management_title(posting.title)
+    if not management:
+        index = without_management(index)  # from here on, nothing sees the management roles
     selection = select_facts(analysis, index, pages=options.pages)
     vocab = build_vocabulary(index)
     data = writer_input(analysis, selection, index, language=language, pages=options.pages)
@@ -130,6 +136,7 @@ async def make_cv(
         company=posting.company,
         title=posting.title,
         pages=options.pages,
+        management=management,
         keywords=analysis.keywords,
     )
     dropped = list(written.dropped)
@@ -228,6 +235,7 @@ def render_draft(
 ) -> RenderOutcome:
     """Validate, render with page fitting, read back. Writes the PDFs only when all of it passes."""
     draft = load_draft(draft_path)
+    index = index_for(draft, index)
     outcome = RenderOutcome(validate_draft(draft, index, vocab))
     if not outcome.report.ok:
         return outcome

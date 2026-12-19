@@ -53,6 +53,15 @@
 
 # Tailor
 
+## Management roles only for management offers (2026-12-19)
+
+- Profile: `folds_into` on a role and `management: true` on a summary. When the job title isn't a
+  management one, the role and the summary are left out before the writer sees anything, and the role
+  named in `folds_into` runs to the left-out role's end date.
+- `profile validate` only allows it between back-to-back roles at the same company.
+- `tailor make --management/--no-management` overrides the title check. `draft.yaml` records the choice,
+  so `check`, `render` and `approve` use the same view. Older drafts behave as before.
+
 ## Milestone 7 — URL input (2026-12-18)
 
 - `tailor make --url URL`. A URL the finder already stored (tracking parameters ignored) is read

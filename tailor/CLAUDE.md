@@ -20,6 +20,7 @@ Get to a usable version fast: a correct, good-looking CV for one offer in under 
 3. The offer's wording for a skill is used only through an `alias` in the profile. Otherwise the profile's term is used, or the requirement stays a gap.
 4. Gaps stay gaps: they go in the coverage report, never into the CV.
 5. The LLM never sees contact details. Those are added at render time.
+6. **Owner's exception:** for a non-management offer, a role with `folds_into` is left out and the role it names runs to its end date. It only joins back-to-back roles at one company, and only when the owner marked it in the profile.
 
 ## 3. Fitting into the repo
 
@@ -87,12 +88,12 @@ Milestone 1 adds `profile/`, `out/` and `*.pdf` (with an exception for `tests/`)
 ```yaml
 person: {name, headline, location, remote, email, phone?, links: [{label, url}],
          work_authorization?, languages: [{name, level}]}
-summaries: [{id, text, tags}]
+summaries: [{id, text, management?: false, tags}]
 skills:    [{id, name, aliases: [], category, level, years?}]
            # category: language|framework|cloud|data|devops|ai|practice|tool
            # level: expert|advanced|working|familiar
 experience:
-  - {id, company, title, titles_alt: [], start: 2022-03, end: null, location, industry, context,
+  - {id, company, title, titles_alt: [], start: 2022-03, end: null, folds_into?: role id, location, industry, context,
      facts: [{id, text, skills: [skill ids], metrics: ["40%"], scope: led|owned|built|contributed, tags}]}
 projects:  [{id, name, url?, facts: [...]}]
 education: [{id, school, degree, start, end}]

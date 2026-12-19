@@ -121,6 +121,25 @@ def build_index(profile: MasterProfile) -> ProfileIndex:
     return index
 
 
+def without_management(index: ProfileIndex) -> ProfileIndex:
+    """The profile as a non-management offer should see it.
+
+    Roles with ``folds_into`` are left out with all their facts, and the role they name runs to
+    their end date. Management summaries are left out too. Applying it twice changes nothing.
+    """
+    profile = index.profile
+    folded = {r.folds_into: r for r in profile.experience if r.folds_into is not None}
+    experience = [
+        r.model_copy(update={"end": folded[r.id].end}) if r.id in folded else r
+        for r in profile.experience
+        if r.folds_into is None
+    ]
+    summaries = [s for s in profile.summaries if not s.management]
+    return build_index(
+        profile.model_copy(update={"experience": experience, "summaries": summaries})
+    )
+
+
 def _all_ids(profile: MasterProfile) -> list[str]:
     ids = [s.id for s in profile.summaries] + [s.id for s in profile.skills]
     for role in profile.experience:
@@ -166,6 +185,7 @@ def check_profile(profile: MasterProfile, today: date) -> list[Issue]:
     issues += _check_ids(profile)
     issues += _check_skill_refs(profile, index)
     issues += _check_dates(profile, today)
+    issues += _check_folds(profile, index)
     for ref in index.facts.values():
         issues += _check_metrics(ref.fact)
     issues += _check_aliases(profile)
@@ -221,6 +241,35 @@ def _check_dates(profile: MasterProfile, today: date) -> list[Issue]:
         if start > now:
             issues.append(Issue("error", ident, "starts in the future"))
     return issues
+
+
+def _check_folds(profile: MasterProfile, index: ProfileIndex) -> list[Issue]:
+    """``folds_into`` may only join back-to-back roles at one company: no invented time."""
+    issues: list[Issue] = []
+    targets = Counter(r.folds_into for r in profile.experience if r.folds_into is not None)
+    for role in profile.experience:
+        if role.folds_into is None:
+            continue
+        target = index.experience.get(role.folds_into)
+        if target is None or target.id == role.id or target.folds_into is not None:
+            issues.append(Issue("error", role.id, "folds_into must name another, unfolded role"))
+            continue
+        if targets[target.id] > 1:
+            issues.append(Issue("error", role.id, f"several roles fold into {target.id!r}"))
+        if fold(target.company) != fold(role.company):
+            issues.append(Issue("error", role.id, "folds_into names a role at another company"))
+        try:
+            contiguous = target.end is not None and _months(role.start) - _months(target.end) <= 1
+        except ValueError:
+            continue  # reported by the date checks
+        if not contiguous:
+            issues.append(Issue("error", role.id, f"doesn't follow {target.id!r} directly"))
+    return issues
+
+
+def _months(value: str) -> int:
+    year, month = parse_year_month(value)
+    return year * 12 + month
 
 
 def _check_metrics(fact: Fact) -> list[Issue]:

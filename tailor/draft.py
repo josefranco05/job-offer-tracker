@@ -16,6 +16,7 @@ from typing import Any, Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from candidate.profile import ProfileIndex, without_management
 from schemas.analysis import Language
 
 LineKind = Literal["headline", "summary", "bullet", "project", "cover"]
@@ -58,11 +59,17 @@ class Draft(CVContent):
     company: str  # the employer the CV is for, used in file names
     title: str  # the job title applied for
     pages: Literal[1, 2] = 2
+    management: bool = True  # false: management roles are folded (candidate.without_management)
     keywords: list[str] = Field(default_factory=list)  # from the offer, for the ATS report
     cover_note: list[Line] = Field(default_factory=list)
 
     def content(self) -> CVContent:
         return CVContent.model_validate(self.model_dump(include=set(CVContent.model_fields)))
+
+
+def index_for(draft: Draft, index: ProfileIndex) -> ProfileIndex:
+    """The profile this draft was written from, and must be checked and rendered against."""
+    return index if draft.management else without_management(index)
 
 
 class DraftError(Exception):

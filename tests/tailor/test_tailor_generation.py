@@ -17,11 +17,27 @@ from tailor.coverage import build_coverage, coverage_markdown
 from tailor.draft import CVContent, Draft
 from tailor.make import safe_review
 from tailor.review import Flag, ReviewAnswer, review_input
-from tailor.select import select_facts
+from tailor.select import is_management_title, select_facts
 from tailor.validate import Vocabulary
 from tailor.write import CoverNote, write_content, write_cover_note, writer_input, writer_prompt
 
 # --- selection ------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("title", "expected"),
+    [
+        ("Senior Data Engineer", False),
+        ("Lead Data Engineer", False),
+        ("Data Engineer, Case Management", False),
+        ("Engineering Manager", True),
+        ("Head of Data", True),
+        ("Gerente de Analítica", True),
+        ("VICEPRESIDENTE de Datos", True),
+    ],
+)
+def test_is_management_title(title: str, expected: bool) -> None:
+    assert is_management_title(title) is expected
 
 
 def test_selection_ranks_must_matches_first_and_keeps_recent_roles(

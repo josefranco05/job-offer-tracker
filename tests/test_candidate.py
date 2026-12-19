@@ -18,6 +18,7 @@ from candidate.profile import (
     check_profile,
     load_profile,
     profile_stats,
+    without_management,
 )
 from schemas.profile import MasterProfile
 
@@ -166,6 +167,51 @@ def test_index_knows_owners_and_recency(index: ProfileIndex) -> None:
         "exp-andes",
         "exp-tropico",
     ]
+
+
+def _with_fold(**role: object) -> dict[str, Any]:
+    """The example, with its current role split in two: engineer, then manager."""
+    data = example_data()
+    current = data["experience"][0]
+    manager = current | {
+        "id": "exp-manager",
+        "title": "Engineering Manager",
+        "titles_alt": [],
+        "start": "2025-01",
+        "folds_into": current["id"],
+        "facts": [
+            {"id": "manager-team", "text": "Led the team.", "skills": ["mentoring"], "scope": "led"}
+        ],
+    }
+    current["end"] = "2025-01"
+    data["experience"].insert(0, manager | role)
+    data["summaries"].append({"id": "sum-manager", "text": "Leads a team.", "management": True})
+    return data
+
+
+def test_without_management_folds_the_role_and_drops_its_facts() -> None:
+    full = build_index(MasterProfile.model_validate(_with_fold()))
+    assert check_profile(full.profile, TODAY) == []
+    reduced = without_management(full)
+    assert "exp-manager" not in reduced.experience
+    assert "manager-team" not in reduced.ids and "sum-manager" not in reduced.ids
+    assert "Engineering Manager" not in reduced.text
+    assert reduced.experience["exp-norte"].end is None  # runs to the manager role's end
+    assert full.experience["exp-norte"].end == "2025-01"  # the original is untouched
+    assert without_management(reduced).profile == reduced.profile
+
+
+@pytest.mark.parametrize(
+    ("role", "message"),
+    [
+        ({"folds_into": "nope"}, "must name another"),
+        ({"folds_into": "exp-manager"}, "must name another"),
+        ({"company": "Other"}, "another company"),
+        ({"start": "2025-06"}, "doesn't follow"),
+    ],
+)
+def test_folds_into_cannot_invent_time(role: dict[str, object], message: str) -> None:
+    assert any(message in p[2] for p in problems(_with_fold(**role)) if p[0] == "error")
 
 
 def test_build_index_on_minimal_profile() -> None:

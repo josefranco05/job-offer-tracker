@@ -685,6 +685,10 @@ The profile is a database of facts, not a CV:
   alias you listed.
 - `titles_alt` lists other honest titles for a role, e.g. "Backend Engineer" for "Software
   Engineer II".
+- `folds_into: <role id>` marks a management role. For an offer whose job title isn't a management one
+  ("Data Engineer", "Tech Lead"), the CV leaves that role out, and the role you name runs to its end
+  date. Both must be at the same company, one right after the other. Put `management: true` on a
+  summary to keep it for management offers only.
 - Facts, skills and roles get short ids in `lower-case-with-dashes`, unique across the file.
 
 `profile validate` reports broken ids, unknown skills, bad dates and numbers that don't match the
@@ -713,6 +717,7 @@ JavaScript can't be read: copy the posting's text into a file and use `--file`.
 | `--cover-note` | Also write a short cover note (120–180 words) in `cover_note.md`. |
 | `--no-review` | Skip the extra LLM check for lines that may say more than their sources. |
 | `--no-render` | Stop at the draft. |
+| `--management` / `--no-management` | Show or leave out management roles. By default, the job title decides ("Manager", "Director", "Head", "VP", "Gerente"...). |
 
 It takes well under a minute and usually costs a fraction of a cent. The analysis of a posting is
 cached, so making a second CV for the same offer costs less. It creates
