@@ -569,11 +569,6 @@ docker compose up -d
 The text in brackets says more: a wrong password or database name in `FINDER_DATABASE_URL` shows
 up here too.
 
-### "No module named 'psycopg'"
-
-Your `.env` still names the old database driver. In `FINDER_DATABASE_URL` (and
-`FINDER_TEST_DATABASE_URL`, if set), change `postgresql+psycopg://` to `postgresql+asyncpg://`.
-
 ### "The database schema is out of date"
 
 The code was updated. Run:
