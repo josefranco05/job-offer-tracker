@@ -2,16 +2,16 @@
 
 from __future__ import annotations
 
-import asyncio
 import json
 import re
-from collections.abc import Awaitable, Callable, Coroutine
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum
-from typing import TYPE_CHECKING, Annotated, Any, NoReturn
+from typing import TYPE_CHECKING, Annotated
 
 import typer
 
+from cli.errors import EXIT_FAILURE, fail, run_db
 from common.log import configure_logging
 from db.engine import create_engine, session_scope
 from finder.config import get_settings
@@ -36,8 +36,6 @@ app = typer.Typer(
 seed_app = typer.Typer(help="Manage seeds (config/seeds.yaml).", no_args_is_help=True)
 app.add_typer(seed_app, name="seed")
 
-EXIT_FAILURE = 1
-
 
 class Ats(StrEnum):
     greenhouse = "greenhouse"
@@ -57,11 +55,6 @@ class Feed(StrEnum):
 class OutputFormat(StrEnum):
     table = "table"
     json = "json"
-
-
-def _fail(message: str) -> NoReturn:
-    typer.echo(message, err=True)
-    raise typer.Exit(code=EXIT_FAILURE)
 
 
 @app.callback()
@@ -100,7 +93,7 @@ def poll_ats(
 
     results = _run(settings, config, go)
     if results is None:
-        _fail(
+        fail(
             "No ATS boards are due. Find some with `finder discover-boards`, or add one with "
             "`finder seed add greenhouse:<slug>`."
         )
@@ -142,7 +135,7 @@ def poll_feeds(
     config = _load_config(settings)
     names: list[FeedName] = [feed.value] if feed else config.feeds.enabled()
     if not names:
-        _fail("Every feed is disabled in feeds.yaml.")
+        fail("Every feed is disabled in feeds.yaml.")
     from finder.runs import poll_feeds as run_poll  # noqa: PLC0415
 
     _print_poll(_run(settings, config, lambda run: run_poll(run, names)))
@@ -202,7 +195,7 @@ def crawl(
         except SeedError as exc:
             raise typer.BadParameter(str(exc), param_hint="--domain") from exc
         if config.blocklist.is_blocked(domain):
-            _fail(f"{domain} is on config/blocklist.txt; not crawling it.")
+            fail(f"{domain} is on config/blocklist.txt; not crawling it.")
     from finder import runs  # noqa: PLC0415
 
     async def go(run: Context) -> list[BoardResult] | None:
@@ -211,7 +204,7 @@ def crawl(
 
     results = _run(settings, config, go)
     if results is None:
-        _fail(
+        fail(
             f"{domain} is marked as blocked; see `finder stats`."
             if domain
             else "No sites are due. Find some with `finder discover-boards`, or add one with "
@@ -271,7 +264,7 @@ def seed_add(
     if fingerprinted is not None:
         target = f"{fingerprinted[0]}:{fingerprinted[1]}"
     elif Blocklist.load(settings.fetch.blocklist_path).is_blocked(target):
-        _fail(f"{target} is on config/blocklist.txt; not adding it.")
+        fail(f"{target} is on config/blocklist.txt; not adding it.")
     try:
         label, added = add_seed(settings.config_dir / "seeds.yaml", target)
     except (SeedError, ValueError) as exc:
@@ -316,7 +309,7 @@ def show(
     try:
         roles = RoleFilter.load(settings.config_dir / "roles.yaml")
     except (ValueError, OSError) as exc:
-        _fail(f"Invalid roles.yaml: {exc}")
+        fail(f"Invalid roles.yaml: {exc}")
 
     from offers.queries import query_offers  # noqa: PLC0415
 
@@ -334,7 +327,7 @@ def show(
         finally:
             await engine.dispose()
 
-    offers = _run_db(go())
+    offers = run_db(go())
     if output_format is OutputFormat.json:
         typer.echo(json.dumps([o.model_dump(mode="json") for o in offers], indent=2))
         return
@@ -389,7 +382,7 @@ def stats() -> None:
         finally:
             await engine.dispose()
 
-    _print_stats(_run_db(go()))
+    _print_stats(run_db(go()))
 
 
 def _print_stats(s: Stats) -> None:
@@ -484,9 +477,9 @@ def explain(offer_id: Annotated[str, typer.Argument(help="Offer id, as shown by 
         finally:
             await engine.dispose()
 
-    found = _run_db(go())
+    found = run_db(go())
     if found is None:
-        _fail(f"No offer with id {offer_id}.")
+        fail(f"No offer with id {offer_id}.")
     _print_explanation(found)
 
 
@@ -537,7 +530,7 @@ def _load_config(settings: FinderSettings) -> Config:
     try:
         return load_config(settings.config_dir)
     except (ValueError, OSError) as exc:
-        _fail(str(exc))
+        fail(str(exc))
 
 
 def _run[T](settings: FinderSettings, config: Config, work: Callable[[Context], Awaitable[T]]) -> T:
@@ -548,29 +541,7 @@ def _run[T](settings: FinderSettings, config: Config, work: Callable[[Context], 
         async with open_context(settings, config) as run:
             return await work(run)
 
-    return _run_db(go())
-
-
-# PostgreSQL's undefined_table and undefined_column: the code is newer than the database schema.
-_SCHEMA_BEHIND = frozenset({"42P01", "42703"})
-
-
-def _run_db[T](coro: Coroutine[Any, Any, T]) -> T:
-    """Run a DB-using coroutine, turning connection failures into a readable error."""
-    from sqlalchemy.exc import OperationalError, ProgrammingError  # noqa: PLC0415
-
-    try:
-        return asyncio.run(coro)
-    except OperationalError as exc:  # any failure to connect (db.engine.create_engine)
-        cause = exc.driver_exception
-        _fail(
-            f"Database unavailable ({str(cause) or type(cause).__name__}). "
-            "Is Postgres running and migrated?"
-        )
-    except ProgrammingError as exc:
-        if getattr(exc.driver_exception, "sqlstate", None) not in _SCHEMA_BEHIND:
-            raise
-        _fail("The database schema is out of date. Run `uv run alembic upgrade head`.")
+    return run_db(go())
 
 
 def _day(value: datetime | None) -> str:

@@ -23,16 +23,16 @@ Get to a usable version fast: a correct, good-looking CV for one offer in under 
 
 ## 3. Fitting into the repo
 
-Shared packages: `db/` (every table in `db/models.py`, `create_engine`/`session_scope`, `DatabaseSettings`), `schemas/` (shared Pydantic models), `llm/` (provider layer), `web/` (fetching and reading web pages under the crawling rules). One Alembic history in `migrations/`. `tests/test_layering.py` enforces the import rules.
+Shared packages: `db/` (every table in `db/models.py`, `create_engine`/`session_scope`, `DatabaseSettings`), `schemas/` (shared Pydantic models), `llm/` (provider layer), `web/` (fetching and reading web pages under the crawling rules), `candidate/` (profile loading, index, requirement matching), `offers/` (postings and their analysis), `common/` (text helpers, logging). One Alembic history in `migrations/`. `tests/test_layering.py` enforces the import rules.
 
-**Imports.** `tailor` imports from `db`, `schemas`, `llm` and `web` only. **Never from `finder`.** Extend `tests/test_layering.py` so components don't import each other (`tailor` ↛ `finder`, `finder` ↛ `tailor`). Shared packages never import `tailor`.
+**Imports.** `tailor` imports from the shared packages above only. **Never from `finder`.** Extend `tests/test_layering.py` so components don't import each other (`tailor` ↛ `finder`, `finder` ↛ `tailor`). Shared packages never import `tailor`.
 
 **What moves to shared packages** (the only changes allowed outside `tailor/`; name them in the commit):
 - `row_to_offer` moves from `finder/store.py` to `db/convert.py`, together with what it uses, made public since another package imports them: `_row_eligibility` → `row_eligibility`, `_OFFER_COLUMNS` → `OFFER_COLUMNS`. It only needs `db` and `schemas`. `finder.store` imports them from there (`load_llm_verdicts` uses `row_eligibility` too); finder's behavior doesn't change.
 - `fold` (case- and accent-insensitive text) and the other text helpers are in `common/text.py`.
 - The **master profile** schema goes in `schemas/profile.py`, because the scorer will read the same profile. `OfferAnalysis` (§6.1) goes in `schemas/analysis.py` for the same reason. `Draft` and everything about rendering stay in `tailor/`.
 - New tables go in `db/models.py` (§9, milestones 4 and 5) with a migration. Because they're in `db.models.Base`, `migrations/env.py` and the drift test in `tests/test_database.py` already see them.
-- Add the purposes `tailor_analyze`, `tailor_write` and `tailor_check` (all ≤ 16 chars) to `LLM_PURPOSES` in `db/models.py`, with a migration: `llm_calls.purpose` has a CHECK constraint.
+- Add the purposes `analyze` (shared: `offers/analysis.py`), `tailor_write` and `tailor_check` (all ≤ 16 chars) to `LLM_PURPOSES` in `db/models.py`, with a migration: `llm_calls.purpose` has a CHECK constraint.
 
 **Settings.** `tailor/config.py`: `TailorSettings` (prefix `TAILOR_`), built like `FinderSettings`:
 - `database: DatabaseSettings` (from `FINDER_DATABASE_URL`)
@@ -47,7 +47,7 @@ Add the new variables to `.env.example`.
 **LLM calls.**
 - Build the provider with `provider_from_settings(settings.llm, on_call=..., max_concurrency=2)`.
 - For `write_model`, build a second provider from `settings.llm.model_copy(update={"model": write_model})`.
-- Record each call yourself in `tailor/store.py`: `session.add(LlmCall(crawl_run_id=None, **asdict(call)))`.
+- Record each call with `db.llm_calls.record_llm_call(session, call)`.
 
 **Packaging** (`pyproject.toml`):
 - add `"tailor"` to `module-name`, and `tailor = "cli.tailor:app"` to `[project.scripts]` (the command lives in the top-level `cli/` package, `cli/tailor.py`);
@@ -114,7 +114,7 @@ It warns about facts with no skills and skills no fact uses. The alias index (`a
 ### 6.1 Offer and analysis
 Input: an offer ID from the `offers` table (`OfferRow` → `db.convert.row_to_offer`) or `--file` with pasted posting text, or `--url` (milestone 7).
 
-`tailor_analyze` returns `schemas.analysis.OfferAnalysis {title, seniority, language: en|es, domain, requirements: [{id, text, kind: must|nice, skills}], keywords}`.
+The `analyze` call returns `schemas.analysis.OfferAnalysis {title, seniority, language: en|es, domain, requirements: [{id, text, kind: must|nice, skills}], keywords}`.
 - Drop any requirement whose `text` isn't in the posting (whitespace- and case-insensitive comparison).
 - Cache the analysis in an `offer_analyses` table (in `db/models.py`), keyed by a hash of title + description + a prompt version, so re-tailoring is free.
 

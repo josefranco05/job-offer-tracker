@@ -20,6 +20,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from db.engine import session_scope
+from db.llm_calls import record_llm_call
 from db.models import CrawlRun
 from finder.dedupe import dedupe_batch
 from finder.eligibility.classifier import CompanyMemory, classify_offers
@@ -43,7 +44,6 @@ from finder.store import (
     load_company_memory,
     load_llm_verdicts,
     mark_missing,
-    record_llm_call,
     record_yield,
     remember_company,
     upsert_offers,

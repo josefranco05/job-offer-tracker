@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Collection, Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
 from typing import Any
@@ -13,10 +13,9 @@ from sqlalchemy import ColumnElement, and_, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from db.convert import OFFER_COLUMNS, row_eligibility, row_to_offer
-from db.models import Company, Domain, LlmCall, OfferRow
+from db.models import Company, Domain, OfferRow
 from finder.dedupe import fingerprint, merge
 from finder.eligibility.classifier import CompanyMemory, content_hash
-from llm.base import CallRecord
 from schemas.normalize import normalize_company
 from schemas.offer import Eligibility, Offer
 
@@ -113,10 +112,6 @@ async def load_llm_verdicts(
         )
     )
     return {r.content_hash: row_eligibility(r) for r in rows if r.content_hash}
-
-
-async def record_llm_call(session: AsyncSession, call: CallRecord, *, run_id: int | None) -> None:
-    session.add(LlmCall(crawl_run_id=run_id, **asdict(call)))
 
 
 async def ensure_company(

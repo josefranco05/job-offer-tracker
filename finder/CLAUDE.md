@@ -100,6 +100,7 @@ db/                      # shared by every component (top level, not part of fin
   engine.py              # create_engine, session_scope
   models.py              # SQLAlchemy tables
 cli/                     # command-line apps (top level): imports components, nothing imports it
+  errors.py              # fail(), run_db(): shared by every command
   finder.py              # typer app: run, poll-feeds, discover-boards, poll-ats, crawl, seed, show, stats, explain
 offers/                  # shared by every component (top level, not part of finder)
   roles.py               # target-role title filter

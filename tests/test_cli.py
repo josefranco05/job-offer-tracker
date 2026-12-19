@@ -13,7 +13,8 @@ from fakes import load_fixture
 from typer.testing import CliRunner
 
 from cli import finder as finder_cli
-from cli.finder import EXIT_FAILURE, app
+from cli.errors import EXIT_FAILURE
+from cli.finder import app
 from db.engine import create_engine
 from finder.seeds import load_seeds
 

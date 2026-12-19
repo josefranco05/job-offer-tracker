@@ -5,8 +5,8 @@ offers, normalizes them into one schema, decides whether a Colombia-based remote
 apply, deduplicates them and stores them in Postgres.
 
 The **tailor** is the second component: for one offer the owner picks, it builds a truthful,
-ATS-friendly CV from the owner's master profile (§4.5). The two share `db/`, `schemas/`, `llm/` and `web/`
-and never import each other.
+ATS-friendly CV from the owner's master profile (§4.5). The two share the top-level packages `db/`, `schemas/`,
+`llm/`, `web/`, `candidate/`, `offers/` and `common/`, and never import each other.
 
 Guiding principle for the finder: **signal over volume**. An offer the owner can't apply to is noise; when in
 doubt, choose the option that yields fewer, more eligible offers.
@@ -97,18 +97,19 @@ flowchart LR
 | `finder/seeds.py` | Load/validate/write `config/seeds.yaml`. |
 | `schemas/` (top level) | Shared schemas: `Offer`, `Eligibility`, `Salary` and their `Literal` types (finder/CLAUDE.md §6), `RawPosting` (`posting.py`, a posting before normalization), and `normalize.py` (pure functions: titles/seniority, companies/domains, canonical URLs, remote type, employment type, salary, dates). Imports nothing of ours. |
 | `web/` (top level) | Shared web layer, imports only `db`, `schemas` and `llm`. `fetch/fetcher.py`: every outbound request, blocklist → robots.txt → rate limit → GET + retries, with `blocks.py` (challenges, login walls), `robots.py`, `ratelimit.py`, `state.py` (what is remembered per host, in `domains`), `browser.py` (Playwright), `domains.py` (`config/domains.yaml`) and `factory.py` (`open_fetcher()`). `page.py`: a fetched page. `extract/`: JSON-LD, microdata and LLM extractors. `config.py`: `FetchSettings` (`FINDER_CONTACT_EMAIL`, `FINDER_RATE_LIMIT_PER_SECOND`, ...), nested as `FinderSettings.fetch` and `TailorSettings.fetch`. |
-| `db/` (top level) | Shared database layer: `models.py` (every SQLAlchemy table), `engine.py` (`create_engine()`, `session_scope()`), `config.py` (`DatabaseSettings`, `FINDER_DATABASE_URL`, nested as `FinderSettings.database`). Driver: asyncpg. Imports only `schemas`. |
+| `db/` (top level) | Shared database layer: `models.py` (every SQLAlchemy table), `engine.py` (`create_engine()`, `session_scope()`), `config.py` (`DatabaseSettings`, `FINDER_DATABASE_URL`, nested as `FinderSettings.database`). `llm_calls.py`: `record_llm_call()`. Driver: asyncpg. Imports only `schemas` and `llm`. |
 | `common/` (top level) | Helpers with no domain of their own, imports nothing of ours. `text.py`: `fold`, number and unit parsing, term matching. `log.py`: JSON logging (`log.info("skip", extra={"reason": ...})`) for the finder, plain lines for the tailor. |
 | `schemas/profile.py`, `schemas/analysis.py` | The master profile schema and `OfferAnalysis`, shared because the scorer will read them too. |
 | `db/convert.py` | `row_to_offer()`: an `offers` row → `schemas.Offer`. Used by finder and tailor. |
+| `cli/errors.py` (top level) | `fail()` and `run_db()`: how every command reports a failure. |
 | `cli/tailor.py` (top level), `tailor/make.py` | The `tailor` command; `make_cv()` runs the pipeline for one offer, `render_draft()` the render + ATS check. |
 | `candidate/` (top level) | The candidate's side, imports only `common` and `schemas`. `profile.py`: load and check the master profile, build the `ProfileIndex` (aliases, recency). `match.py`: which profile skills an offer's requirements ask for. |
 | `tailor/select.py`, `tailor/write.py` | Deterministic fact selection; `tailor_write` with one retry, then drop what's still invalid. Cover note. |
 | `tailor/validate.py`, `tailor/review.py` | The deterministic validator (errors and warnings) and the `tailor_check` review (warnings only). |
 | `tailor/coverage.py`, `tailor/draft.py` | Coverage report; `Draft` model and its YAML round-trip. |
 | `tailor/render/` | `typst.py` (JSON → Typst → PDF, page fitting) and `ats_check.py` (pypdf read-back). Template in `tailor/templates/cv.typ`. |
-| `tailor/store.py` | `tailored_cvs` and `llm_calls` for the tailor. |
-| `migrations/` | Alembic: `0001` baseline, `0002` index for `show`, `0003` feeds, `0004` boards, crawl schedule, freshness, `0005` offer analyses and tailor purposes, `0006` tailored CVs. |
+| `tailor/store.py` | `tailored_cvs`. |
+| `migrations/` | Alembic: `0001` baseline, `0002` index for `show`, `0003` feeds, `0004` boards, crawl schedule, freshness, `0005` offer analyses and tailor purposes, `0006` tailored CVs, `0007` purpose `tailor_analyze` → `analyze`. |
 
 ---
 
@@ -216,7 +217,7 @@ erDiagram
     llm_calls {
         bigint id PK
         bigint crawl_run_id FK
-        string purpose "extract | classify | eligibility | tailor_*"
+        string purpose "extract | classify | eligibility | analyze | tailor_*"
         string model
         int prompt_tokens
         int cache_hit_tokens
@@ -440,7 +441,7 @@ flowchart TD
 
 ```mermaid
 flowchart LR
-    O["offer<br/>DB id, --file or --url"] --> A["analyze<br/>tailor_analyze, cached"]
+    O["offer<br/>DB id, --file or --url"] --> A["analyze<br/>LLM, cached"]
     A --> S["select<br/>deterministic"]
     P[("master profile<br/>profile/master.yaml")] --> S
     S --> W["write<br/>tailor_write, 1 retry"]

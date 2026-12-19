@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-COMPONENTS = {"finder", "tailor", "scorer"}
+COMPONENTS = {"finder", "tailor", "scorer", "tracker", "applier"}
 SHARED = {"db", "schemas", "llm", "web", "common", "candidate", "offers"}
 OURS = COMPONENTS | SHARED | {"cli"}
 
@@ -23,13 +23,14 @@ ALLOWED: dict[str, set[str]] = {
     "schemas": set(),
     "candidate": {"common", "schemas"},
     "llm": set(),
-    "db": {"schemas"},
+    # The database records LLM calls, so it knows their shape (llm.base.CallRecord).
+    "db": {"schemas", "llm"},
     # The fetcher remembers hosts in the database; the last extractor asks the LLM.
     "web": {"db", "schemas", "llm"},
     # A posting can come from a URL (web) and is analyzed by the LLM, with a cache (db).
     "offers": {"common", "db", "schemas", "llm", "web"},
-    "finder": SHARED,
-    "tailor": SHARED,
+    # Planned components (scorer, tracker, applier) are covered from their first file.
+    **dict.fromkeys(COMPONENTS, SHARED),
     "cli": COMPONENTS | SHARED,
 }
 

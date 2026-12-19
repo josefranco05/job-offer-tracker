@@ -8,10 +8,9 @@ from collections.abc import Awaitable, Callable
 from datetime import UTC, date, datetime
 from enum import StrEnum
 from pathlib import Path
-from typing import Annotated, Any, Literal, NoReturn, cast
+from typing import Annotated, Any, Literal, cast
 
 import typer
-from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from candidate.profile import (
@@ -23,6 +22,7 @@ from candidate.profile import (
     profile_hash,
     profile_stats,
 )
+from cli.errors import EXIT_FAILURE, fail, run_db
 from common.log import configure_plain_logging
 from db.engine import create_engine, session_scope
 from llm.base import LLMError, LLMProvider
@@ -40,8 +40,6 @@ app = typer.Typer(
 profile_app = typer.Typer(help="Check and inspect the master profile.", no_args_is_help=True)
 app.add_typer(profile_app, name="profile")
 
-EXIT_FAILURE = 1
-
 
 class Lang(StrEnum):
     en = "en"
@@ -53,11 +51,6 @@ class Status(StrEnum):
     approved = "approved"
 
 
-def _fail(message: str) -> NoReturn:
-    typer.echo(message, err=True)
-    raise typer.Exit(code=EXIT_FAILURE)
-
-
 @app.callback()
 def main() -> None:
     configure_plain_logging(get_settings().log_level)
@@ -67,7 +60,7 @@ def _index(settings: TailorSettings, path: Path | None = None) -> ProfileIndex:
     try:
         return build_index(load_profile(path or settings.profile_path))
     except ProfileError as exc:
-        _fail("Profile problems:\n" + "\n".join(f"  {p}" for p in exc.problems))
+        fail("Profile problems:\n" + "\n".join(f"  {p}" for p in exc.problems))
 
 
 def _print_findings(findings: list[Finding]) -> None:
@@ -85,13 +78,7 @@ def _db[T](settings: TailorSettings, work: Callable[[AsyncEngine], Awaitable[T]]
         finally:
             await engine.dispose()
 
-    try:
-        return asyncio.run(go())
-    except DBAPIError as exc:
-        _fail(
-            "Database error. Is it running (`docker compose up -d`) and migrated "
-            f"(`uv run alembic upgrade head`)? {type(exc.driver_exception).__name__}"
-        )
+    return run_db(go(), private=True)
 
 
 # --- profile --------------------------------------------------------------------------------
@@ -109,7 +96,7 @@ def profile_validate(
     try:
         profile = load_profile(target)
     except ProfileError as exc:
-        _fail("Profile problems:\n" + "\n".join(f"  {p}" for p in exc.problems))
+        fail("Profile problems:\n" + "\n".join(f"  {p}" for p in exc.problems))
     issues = check_profile(profile, date.today())
     for issue in issues:
         typer.echo(f"  {issue.level:<7} {issue.where}: {issue.message}")
@@ -202,7 +189,7 @@ def make(  # noqa: PLR0917  (Typer maps each parameter to an option)
     async def work(engine: AsyncEngine) -> Any:
         providers = open_providers(settings, engine)
         if providers is None:
-            _fail("No LLM configured: set FINDER_LLM_API_KEY and FINDER_LLM_MODEL in .env.")
+            fail("No LLM configured: set FINDER_LLM_API_KEY and FINDER_LLM_MODEL in .env.")
         try:
             posting = await read(engine, providers.llm)
             return await make_cv(
@@ -222,9 +209,9 @@ def make(  # noqa: PLR0917  (Typer maps each parameter to an option)
     try:
         result, providers = _db(settings, work)
     except PostingError as exc:
-        _fail(str(exc))
+        fail(str(exc))
     except LLMError as exc:
-        _fail(f"LLM call failed: {exc}")
+        fail(f"LLM call failed: {exc}")
     typer.echo(f"Draft: {result.out_dir / 'draft.yaml'}")
     typer.echo(
         f"Analysis {'from cache' if result.analysis_cached else 'new'}; writer attempts "
@@ -275,7 +262,7 @@ def _review(settings: TailorSettings, draft: Any, index: ProfileIndex) -> list[F
     async def work(engine: AsyncEngine) -> list[Finding]:
         providers = open_providers(settings, engine)
         if providers is None:
-            _fail("No LLM configured: set FINDER_LLM_API_KEY and FINDER_LLM_MODEL in .env.")
+            fail("No LLM configured: set FINDER_LLM_API_KEY and FINDER_LLM_MODEL in .env.")
         try:
             return await safe_review(draft, index, providers.llm)
         finally:
@@ -288,7 +275,7 @@ def _load(path: Path) -> Any:
     try:
         return load_draft(path)
     except DraftError as exc:
-        _fail("Draft problems:\n" + "\n".join(f"  {p}" for p in exc.problems))
+        fail("Draft problems:\n" + "\n".join(f"  {p}" for p in exc.problems))
 
 
 @app.command("render")
@@ -346,7 +333,7 @@ def approve(draft: Annotated[Path, typer.Argument(help="draft.yaml")]) -> None:
     from tailor.validate import validate_draft  # noqa: PLC0415
 
     if not validate_draft(loaded, index).ok:
-        _fail("The draft has errors: run `tailor check` on it.")
+        fail("The draft has errors: run `tailor check` on it.")
     current = draft_hash(loaded)
 
     async def work(engine: AsyncEngine) -> str:
@@ -362,7 +349,7 @@ def approve(draft: Annotated[Path, typer.Argument(help="draft.yaml")]) -> None:
 
     problem = _db(settings, work)
     if problem:
-        _fail(problem)
+        fail(problem)
     typer.echo(f"Approved: {draft.parent}")
 
 
@@ -416,7 +403,7 @@ def open_cmd(
 
     found = _db(settings, work)
     if found is None:
-        _fail(f"No CV for offer {offer_id!r}. Make one with `tailor make {offer_id}`.")
+        fail(f"No CV for offer {offer_id!r}. Make one with `tailor make {offer_id}`.")
     out_dir, pdf_path = found
     target = pdf_path if pdf_path and Path(pdf_path).is_file() else out_dir
     typer.echo(target)

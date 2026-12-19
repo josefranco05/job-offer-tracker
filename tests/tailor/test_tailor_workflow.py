@@ -15,6 +15,7 @@ from tailor_support import valid_content
 
 from candidate.profile import ProfileIndex
 from db.engine import create_engine, session_scope
+from db.llm_calls import record_llm_call
 from db.models import LlmCall, OfferAnalysisRow, TailoredCv
 from finder.store import upsert_offers
 from llm.base import CallRecord
@@ -72,7 +73,7 @@ async def test_end_to_end_offer_to_approved_pdf(
     )
     llm = providers.llm
     assert isinstance(llm, ScriptedLLM)
-    assert llm.purposes() == ["tailor_analyze", "tailor_write", "tailor_check"]
+    assert llm.purposes() == ["analyze", "tailor_write", "tailor_check"]
 
     assert result.out_dir == tmp_path / "2026-12-18_acme-pagos_senior-python-engineer"
     assert result.report.ok and not result.analysis_cached
@@ -138,15 +139,15 @@ async def test_tailor_purposes_are_allowed_in_llm_calls(migrated_engine: AsyncEn
         )
 
     async with session_scope(migrated_engine) as session:
-        for purpose in ("tailor_analyze", "tailor_write", "tailor_check"):
-            await store.record_llm_call(session, call(purpose))
+        for purpose in ("analyze", "tailor_write", "tailor_check"):
+            await record_llm_call(session, call(purpose))
     async with session_scope(migrated_engine) as session:
         rows = (await session.scalars(select(LlmCall))).all()
-        assert sorted(r.purpose for r in rows) == ["tailor_analyze", "tailor_check", "tailor_write"]
+        assert sorted(r.purpose for r in rows) == ["analyze", "tailor_check", "tailor_write"]
         assert all(r.crawl_run_id is None for r in rows)
     with pytest.raises(IntegrityError):
         async with session_scope(migrated_engine) as session:
-            await store.record_llm_call(session, call("tailor_other"))
+            await record_llm_call(session, call("tailor_analyze"))
 
 
 async def test_hand_made_draft_renders_without_a_row(

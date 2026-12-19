@@ -143,9 +143,10 @@ with `make_fetcher`).
   `schemas/normalize.py` holds the pure normalization functions.
 - `db/models.py` (top level, shared): SQLAlchemy 2.0 tables for every component. Enumerations are
   `TEXT + CHECK`, not Postgres enums. Engine and sessions are in `db/engine.py`.
-- `schemas/`, `db/`, `llm/` and `web/` never import from a component; `db` may import `schemas`,
-  and `web` may import `db`, `schemas` and `llm`. `cli/` sits on top: it may import everything,
-  and nothing imports it. `tests/test_layering.py` enforces this.
+- Shared packages (`common/`, `schemas/`, `llm/`, `db/`, `web/`, `candidate/`, `offers/`) never
+  import from a component, and components never import each other. `cli/` sits on top: it may
+  import everything, and nothing imports it. `tests/test_layering.py` enforces this and lists what
+  each package may import.
 - `finder/store.py`: converts between rows and models, and handles upserts and merges.
 
 ### 3.5 Where the judgment calls are
@@ -162,7 +163,7 @@ behavior that would otherwise look like a bug.
 ```
 posting_from_db / posting_from_file     offers/posting.py    (db.convert.row_to_offer)
 posting_from_url                        offers/posting_url.py  stored offer, else web.fetch + web.extract
-analyze()        tailor_analyze, cached  offers/analysis.py   keep_verbatim() drops what isn't in the posting
+get_analysis()   analyze, cached         offers/analysis.py   keep_verbatim() drops what isn't in the posting
 select_facts()   deterministic           tailor/select.py     musts, nice-to-haves, recency, scope
 write_content()  tailor_write + 1 retry  tailor/write.py      only given IDs; then drop_invalid(), complete()
 validate_draft() deterministic           tailor/validate.py   decides; the LLM review only adds warnings
@@ -183,8 +184,8 @@ check_pdf()      pypdf read-back         tailor/render/ats_check.py
   Name, email and links are added by `build_document()` at render time.
 - **Typst gets data, not source.** `templates/cv.typ` reads the draft from `sys.inputs` as JSON,
   so text can't inject markup. Don't build Typst source from strings.
-- **Storage.** `offers/analysis.py` caches analyses in `offer_analyses`; `tailor/store.py` writes `tailored_cvs` and `llm_calls` (with
-  `crawl_run_id=None`).
+- **Storage.** `offers/analysis.py` caches analyses in `offer_analyses`, `tailor/store.py` writes
+  `tailored_cvs`, and `db/llm_calls.py` logs LLM calls (with no `crawl_run_id`).
 
 ---
 
@@ -497,9 +498,10 @@ New `Literal` values in `schemas/offer.py` change CHECK constraints, so they nee
 - Keep the command thin: options and printing in `cli/`, work in the component (`runs.py`,
   `pipeline.py`, `tailor/make.py`).
 - Import heavy modules inside the command function (`# noqa: PLC0415`).
-- Go through `_run()` (database, fetcher and LLM budget) or `_run_db()` (database only): they turn
-  connection and schema errors into readable messages.
-- Exit with code 1 on failure (`_fail()` or `typer.Exit(code=EXIT_FAILURE)`).
+- Go through `_run()` (database, fetcher and LLM budget) or `cli.errors.run_db()` (database only): they
+  turn connection and schema errors into readable messages. Pass `private=True` when a traceback
+  could show CV or profile text.
+- Exit with code 1 on failure (`cli.errors.fail()` or `typer.Exit(code=EXIT_FAILURE)`).
 - Test it in `tests/test_cli.py` (or `tests/tailor/test_tailor_cli.py`) with Typer's `CliRunner`.
 
 ### 7.7 Use the LLM for something new
@@ -514,9 +516,9 @@ New `Literal` values in `schemas/offer.py` change CHECK constraints, so they nee
   every field required, optional ones nullable.
 - Put the long static instructions first and the variable text last, so the provider's prefix cache
   hits.
-- Log the call with a `purpose` (`extract`, `classify`, `eligibility`, `tailor_analyze`,
+- Log the call with a `purpose` (`extract`, `classify`, `eligibility`, `analyze`,
   `tailor_write`, `tailor_check`). A new one goes in `LLM_PURPOSES` in `db/models.py` with a
-  migration, because it's a CHECK constraint (migration `0005` shows how).
+  migration, because it's a CHECK constraint (migration `0007` shows how).
 - Test with `FakeLLM`: valid answer, invalid answer with retry, budget exhausted.
 
 ---
@@ -568,6 +570,6 @@ New `Literal` values in `schemas/offer.py` change CHECK constraints, so they nee
 - [ ] No new dependency without approval; `uv.lock` committed with `pyproject.toml`.
 - [ ] Schema changes have a reviewed Alembic migration.
 - [ ] No secrets, `.env` or personal data committed; nothing under `profile/` or `out/`.
-- [ ] Components import only `db`, `schemas`, `llm` and `web`, never each other or `cli`.
+- [ ] Components import only shared packages, never each other or `cli`.
 - [ ] CHANGELOG.md updated; ARCHITECTURE.md / USER_GUIDE.md updated if structure or user-facing
       behavior changed.

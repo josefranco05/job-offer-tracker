@@ -23,6 +23,11 @@ Work only on the component the task is about. Don't change another component's c
 - **Pydantic v2** for every schema, **Typer** for CLIs (`finder`, `tailor`, ...; all in the top-level `cli/` package, the only one that imports components), settings via pydantic-settings and env vars (see `.env.example`).
 - **LLM**: `/llm/` is the shared provider layer (OpenAI-compatible, DeepSeek by default, strict schemas, per-run budget, every call logged in `llm_calls`). Other components reuse it; don't add another LLM client.
 - **HTTP**: `/web/` is the shared web layer: `web/fetch/` is the only way to fetch web pages, and `web/extract/` reads job postings out of them. Its rules (robots.txt, blocklist, rate limits, no anti-bot evasion) apply to every component.
+- **Candidate**: `/candidate/` reads the master profile (checks, skill and alias index) and matches an offer's requirements against it.
+- **Offers**: `/offers/` reads stored offers (queries, target-role filter), gets a posting from the database, a file or a URL, and analyzes what it asks for, with a cache. Only the finder writes offers.
+- **Common**: `/common/` has text helpers (`fold`, numbers, term matching) and logging.
+
+Components import shared packages, never each other; `tests/test_layering.py` enforces it. Code a second component needs moves to a shared package instead of being copied.
 
 Ask before adding a dependency.
 

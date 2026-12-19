@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from candidate.profile import ProfileIndex
 from common.text import slug
 from db.engine import session_scope
+from db.llm_calls import record_llm_call
 from llm.base import Budget, CallRecord, LLMError, LLMProvider
 from llm.openai_compat import provider_from_settings
 from offers.analysis import get_analysis
@@ -61,7 +62,7 @@ def open_providers(settings: TailorSettings, engine: AsyncEngine) -> Providers |
     async def on_call(call: CallRecord) -> None:
         calls.append(call)
         async with session_scope(engine) as session:
-            await store.record_llm_call(session, call)
+            await record_llm_call(session, call)
 
     budget = Budget(settings.max_llm_calls)
     llm = provider_from_settings(settings.llm, on_call, budget, max_concurrency=LLM_CONCURRENCY)

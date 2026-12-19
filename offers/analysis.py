@@ -1,4 +1,4 @@
-"""What does the offer ask for? One ``tailor_analyze`` call, cached by content."""
+"""What does the offer ask for? One ``analyze`` call, cached by content."""
 
 from __future__ import annotations
 
@@ -50,9 +50,7 @@ def analysis_key(posting: Posting) -> str:
 def analysis_prompt(posting: Posting) -> Prompt:
     description = posting.description[:MAX_POSTING_CHARS]
     user = f"Company: {posting.company}\nTitle: {posting.title}\n\nPosting:\n{description}"
-    return Prompt(
-        system=SYSTEM_PROMPT, user=user, purpose="tailor_analyze", offer_id=posting.offer_id
-    )
+    return Prompt(system=SYSTEM_PROMPT, user=user, purpose="analyze", offer_id=posting.offer_id)
 
 
 def keep_verbatim(analysis: OfferAnalysis, posting: Posting) -> OfferAnalysis:

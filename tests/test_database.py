@@ -16,7 +16,7 @@ from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from db.engine import create_engine, session_scope
-from db.models import Base, Domain
+from db.models import Base, Domain, LlmCall
 from schemas.offer import ExtractionMethod, Offer, RemoteType, SourceType, Verdict
 
 EXPECTED_TABLES = {
@@ -152,3 +152,22 @@ async def test_refused_login_is_an_operational_error(db_engine: AsyncEngine) -> 
     with pytest.raises(OperationalError) as caught:
         await _connect_once(url)
     assert type(caught.value.driver_exception).__name__ == "InvalidPasswordError"
+
+
+@pytest.mark.db
+async def test_analyze_purpose_is_renamed_both_ways(
+    db_engine: AsyncEngine, alembic_config: Config
+) -> None:
+    async def purposes() -> list[str]:
+        async with db_engine.connect() as conn:
+            return list(await conn.scalars(text("SELECT purpose FROM llm_calls ORDER BY id")))
+
+    await _reset(db_engine)
+    await asyncio.to_thread(command.upgrade, alembic_config, "head")
+    async with session_scope(db_engine) as session:
+        for purpose in ("analyze", "tailor_write"):
+            session.add(LlmCall(purpose=purpose, model="m", mode="json", attempts=1, success=True))
+    await asyncio.to_thread(command.downgrade, alembic_config, "0006")
+    assert await purposes() == ["tailor_analyze", "tailor_write"]
+    await asyncio.to_thread(command.upgrade, alembic_config, "head")
+    assert await purposes() == ["analyze", "tailor_write"]

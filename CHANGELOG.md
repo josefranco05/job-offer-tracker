@@ -2,6 +2,18 @@
 
 # Shared packages
 
+## One LLM call log, one CLI error helper, rules for the next components (2026-12-18)
+
+- **Run `uv run alembic upgrade head`.** Migration `0007` renames the LLM purpose `tailor_analyze` to
+  `analyze`, since offer analysis is shared. Logged calls are renamed too; cached analyses stay
+  valid.
+- `db.llm_calls.record_llm_call()` replaces the finder's and the tailor's own copies. `db` may now
+  import `llm` (which imports nothing of ours).
+- `cli/errors.py` has `fail()` and `run_db()`, used by every command. Both commands now explain an
+  unreachable database and an old schema in the same words. Other database errors keep their
+  traceback in `finder`, and show only the error's name in `tailor`, whose values are CV text.
+- `tests/test_layering.py` covers the scorer, tracker and applier before they exist.
+
 ## `offers`: reading stored offers and postings (2026-12-18)
 
 - New top-level package with what the scorer, tracker and applier need to read offers:

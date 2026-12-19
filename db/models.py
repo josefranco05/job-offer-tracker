@@ -74,7 +74,7 @@ LLM_PURPOSES = (
     "extract",
     "classify",
     "eligibility",
-    "tailor_analyze",
+    "analyze",
     "tailor_write",
     "tailor_check",
 )

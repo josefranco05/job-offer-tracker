@@ -27,12 +27,12 @@ def test_analysis_key_depends_on_content_and_prompt_version(posting: Posting) ->
     assert analysis_key(same) == analysis_key(posting)  # the company isn't part of the key
     edited = Posting(None, posting.company, posting.title, posting.description + " More.")
     assert analysis_key(edited) != analysis_key(posting)
-    assert analysis_prompt(posting).purpose == "tailor_analyze"
+    assert analysis_prompt(posting).purpose == "analyze"
 
 
 async def test_analyze_calls_the_llm_once_and_filters(posting: Posting) -> None:
     llm = ScriptedLLM({OfferAnalysis: [fixture_analysis()]})
     analysis = await analyze(posting, llm)
-    assert llm.purposes() == ["tailor_analyze"]
+    assert llm.purposes() == ["analyze"]
     assert len(analysis.requirements) == 6
     assert "Senior Python Engineer" in llm.prompts[0].user

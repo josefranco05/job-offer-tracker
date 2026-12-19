@@ -558,7 +558,7 @@ Avoid deleting rows: an offer deleted is simply found and judged again on the ne
 
 ## 9. Troubleshooting
 
-### "Database unavailable ... Is Postgres running and migrated?"
+### "Database unavailable ... Is Postgres running?"
 
 Docker Desktop isn't running, or the database container is stopped. Start Docker Desktop, then:
 
@@ -779,8 +779,8 @@ after approving it, render it again: the CV goes back to `draft` until you appro
 - **"Not rendered: fix the errors above"**: edit `draft.yaml` (or the profile, if a fact is
   missing something true), then `render` again.
 - **"The draft changed since its PDF was rendered"**: run `tailor render` before `approve`.
-- **"Database error. Is it running ... and migrated ...?"**: start Docker Desktop and run
-  `docker compose up -d`, then `uv run alembic upgrade head`.
+- **"Database unavailable"** or **"The database schema is out of date"**: see §9.
+- **"Database error (...)"**: run `uv run alembic upgrade head` if you just updated the code.
 - **"couldn't fetch ... (robots_disallow / blocklist / blocked_before)"**: the site doesn't allow
   robots there, is on your blocklist, or blocked the finder before. The tool won't get around
   that: copy the posting into a file and use `--file`.

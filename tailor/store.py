@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import asdict
 from datetime import datetime
 from decimal import Decimal
 from typing import Any
@@ -11,12 +10,8 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from db.models import LlmCall, TailoredCv
+from db.models import TailoredCv
 from llm.base import CallRecord
-
-
-async def record_llm_call(session: AsyncSession, call: CallRecord) -> None:
-    session.add(LlmCall(crawl_run_id=None, **asdict(call)))
 
 
 async def create_cv(session: AsyncSession, **values: Any) -> TailoredCv:
