@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 from collections.abc import AsyncIterator, Iterator
 from datetime import UTC, datetime, timedelta
@@ -18,7 +19,6 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from typer.testing import CliRunner
 
 from cli.finder import app
-from db import aio
 from db.engine import create_engine, session_scope
 from db.models import CrawlRun, Domain, OfferRow
 from finder.freshness import refresh
@@ -253,7 +253,7 @@ def test_blocked_domain_is_not_crawled(config_dir: Path, migrated_database_url: 
             s.add(Domain(domain="acme.com", status="blocked", block_reason="captcha"))
         await engine.dispose()
 
-    aio.run(block())
+    asyncio.run(block())
     with respx.mock:  # any request would fail the test
         code, output = _invoke("crawl", "--domain", "acme.com")
     assert code == 1 and "marked as blocked" in output

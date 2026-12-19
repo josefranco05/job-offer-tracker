@@ -12,10 +12,10 @@ from alembic.autogenerate import compare_metadata
 from alembic.config import Config
 from alembic.migration import MigrationContext
 from sqlalchemy import CheckConstraint, Connection, inspect, text
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from db.engine import session_scope
+from db.engine import create_engine, session_scope
 from db.models import Base, Domain
 from schemas.offer import ExtractionMethod, Offer, RemoteType, SourceType, Verdict
 
@@ -129,3 +129,26 @@ async def test_check_constraint_enforced_in_db(
     async with db_engine.connect() as conn:
         row = (await conn.execute(text("SELECT status, js_required FROM domains"))).one()
         assert tuple(row) == ("active", False)
+
+
+async def _connect_once(url: str) -> None:
+    engine = create_engine(url, connect_timeout=1)
+    try:
+        async with engine.connect():
+            pass
+    finally:
+        await engine.dispose()
+
+
+async def test_unreachable_server_is_an_operational_error() -> None:
+    with pytest.raises(OperationalError) as caught:
+        await _connect_once("postgresql+asyncpg://x:y@127.0.0.1:1/none")
+    assert isinstance(caught.value.driver_exception, OSError)
+
+
+@pytest.mark.db
+async def test_refused_login_is_an_operational_error(db_engine: AsyncEngine) -> None:
+    url = db_engine.url.set(password="wrong").render_as_string(hide_password=False)
+    with pytest.raises(OperationalError) as caught:
+        await _connect_once(url)
+    assert type(caught.value.driver_exception).__name__ == "InvalidPasswordError"

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import re
 from collections.abc import Awaitable, Callable, Coroutine
@@ -11,7 +12,6 @@ from typing import TYPE_CHECKING, Annotated, Any, NoReturn
 
 import typer
 
-from db import aio
 from db.engine import create_engine, session_scope
 from finder.config import get_settings
 from finder.log import configure_logging
@@ -551,16 +551,24 @@ def _run[T](settings: FinderSettings, config: Config, work: Callable[[Context], 
     return _run_db(go())
 
 
+# PostgreSQL's undefined_table and undefined_column: the code is newer than the database schema.
+_SCHEMA_BEHIND = frozenset({"42P01", "42703"})
+
+
 def _run_db[T](coro: Coroutine[Any, Any, T]) -> T:
     """Run a DB-using coroutine, turning connection failures into a readable error."""
     from sqlalchemy.exc import OperationalError, ProgrammingError  # noqa: PLC0415
 
     try:
-        return aio.run(coro)
-    except OperationalError as exc:
-        _fail(f"Database unavailable ({exc.orig or exc}). Is Postgres running and migrated?")
+        return asyncio.run(coro)
+    except OperationalError as exc:  # any failure to connect (db.engine.create_engine)
+        cause = exc.driver_exception
+        _fail(
+            f"Database unavailable ({str(cause) or type(cause).__name__}). "
+            "Is Postgres running and migrated?"
+        )
     except ProgrammingError as exc:
-        if type(exc.orig).__name__ not in ("UndefinedTable", "UndefinedColumn"):
+        if getattr(exc.driver_exception, "sqlstate", None) not in _SCHEMA_BEHIND:
             raise
         _fail("The database schema is out of date. Run `uv run alembic upgrade head`.")
 

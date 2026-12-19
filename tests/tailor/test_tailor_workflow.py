@@ -164,7 +164,7 @@ async def test_hand_made_draft_renders_without_a_row(
 
 
 async def test_providers_share_a_budget_and_use_the_write_model() -> None:
-    engine = create_engine("postgresql+psycopg://u:p@localhost:1/none")  # never connected
+    engine = create_engine("postgresql+asyncpg://u:p@localhost:1/none")  # never connected
     try:
         assert open_providers(TailorSettings(llm=LLMSettings()), engine) is None
         settings = TailorSettings(

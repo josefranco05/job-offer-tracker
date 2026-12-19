@@ -128,6 +128,21 @@
 
 # Database and schemas (shared)
 
+## asyncpg instead of psycopg (2026-12-18)
+
+- The database driver is now **asyncpg**; psycopg is no longer a dependency. Database URLs name
+  it: `postgresql+asyncpg://...`. **Change `FINDER_DATABASE_URL` in your `.env`** (and
+  `FINDER_TEST_DATABASE_URL` if you set it).
+- `db/aio.py` is gone. psycopg's async mode needed a selector event loop on Windows; asyncpg runs on
+  the default one, so the CLIs, Alembic and tests use plain `asyncio.run()`.
+- `db.engine.create_engine` turns every failure to connect (server down, unknown host, wrong
+  password or database) into `OperationalError`, as psycopg did: asyncpg reports network errors as
+  plain `OSError`. The connect timeout (10 s) is now asyncpg's `timeout`.
+- `finder` recognizes an out-of-date schema by SQLSTATE (`42P01`, `42703`) instead of psycopg's
+  class names, and a wrong password now gets the "Database unavailable" message instead of a
+  traceback. `tailor` names asyncpg's own error class.
+- Behavior is otherwise unchanged; no migration.
+
 ## Extracted from finder (2026-12-18)
 
 - `finder/models/` is split into two top-level packages that every component can use:

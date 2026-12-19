@@ -97,7 +97,7 @@ flowchart LR
 | `finder/seeds.py` | Load/validate/write `config/seeds.yaml`. |
 | `schemas/` (top level) | Shared schemas: `Offer`, `Eligibility`, `Salary` and their `Literal` types (finder/CLAUDE.md §6), `RawPosting` (`posting.py`, a posting before normalization), and `normalize.py` (pure functions: titles/seniority, companies/domains, canonical URLs, remote type, employment type, salary, dates). Imports nothing of ours. |
 | `web/` (top level) | Shared web layer, imports only `db`, `schemas` and `llm`. `fetch/fetcher.py`: every outbound request, blocklist → robots.txt → rate limit → GET + retries, with `blocks.py` (challenges, login walls), `robots.py`, `ratelimit.py`, `state.py` (what is remembered per host, in `domains`), `browser.py` (Playwright), `domains.py` (`config/domains.yaml`) and `factory.py` (`open_fetcher()`). `page.py`: a fetched page. `extract/`: JSON-LD, microdata and LLM extractors. `config.py`: `FetchSettings` (`FINDER_CONTACT_EMAIL`, `FINDER_RATE_LIMIT_PER_SECOND`, ...), nested as `FinderSettings.fetch` and `TailorSettings.fetch`. |
-| `db/` (top level) | Shared database layer: `models.py` (every SQLAlchemy table), `engine.py` (`create_engine()`, `session_scope()`), `config.py` (`DatabaseSettings`, `FINDER_DATABASE_URL`, nested as `FinderSettings.database`), `aio.py` (event-loop factory: selector loop on Windows, required by async psycopg). Imports only `schemas`. |
+| `db/` (top level) | Shared database layer: `models.py` (every SQLAlchemy table), `engine.py` (`create_engine()`, `session_scope()`), `config.py` (`DatabaseSettings`, `FINDER_DATABASE_URL`, nested as `FinderSettings.database`). Driver: asyncpg. Imports only `schemas`. |
 | `finder/log.py` | JSON log formatter: `log.info("skip", extra={"reason": ...})`. |
 | `schemas/profile.py`, `schemas/analysis.py` | The master profile schema and `OfferAnalysis`, shared because the scorer will read them too. |
 | `db/convert.py` | `row_to_offer()`: an `offers` row → `schemas.Offer`. Used by finder and tailor. |
@@ -567,10 +567,11 @@ uv run mypy                   # strict on every package
 
 ### Gotchas
 
-- **Windows + async psycopg** needs a selector event loop: always go through `db.aio.run()`
-  / `aio.loop_factory` (CLI, Alembic and tests already do).
+- **A failure to connect is an `OperationalError`**: asyncpg reports network errors as plain
+  `OSError`, so `db.engine.create_engine` turns every failure to connect (server down, wrong
+  password or database) into `OperationalError`. Catch that, not `OSError`.
 - **Pylance vs mypy**: for errors only Pylance reports, use
   `# pyright: ignore[<rule>]`; a bare `# type: ignore` fails strict mypy as "unused".
 - **The schema is out of date** after an update: run `uv run alembic upgrade head`.
-- **Playwright runs on its own thread** (`web/fetch/browser.py`): it needs subprocesses, which the selector
-  loop doesn't support on Windows.
+- **Playwright runs on its own thread** (`web/fetch/browser.py`), on its sync API. It started there
+  because psycopg needed a selector loop on Windows; with asyncpg the async API would work too.

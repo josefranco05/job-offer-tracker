@@ -7,7 +7,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 # DECISION: the default DB URL points at the docker-compose dev database so the tool works out of
 # the box locally. These credentials are local-only dev values, not secrets; any real deployment
 # must set FINDER_DATABASE_URL.
-DEFAULT_DATABASE_URL = "postgresql+psycopg://finder:finder@localhost:5433/finder"
+DEFAULT_DATABASE_URL = "postgresql+asyncpg://finder:finder@localhost:5433/finder"
 
 
 class DatabaseSettings(BaseSettings):

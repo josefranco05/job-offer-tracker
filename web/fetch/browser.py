@@ -4,8 +4,9 @@ The browser obeys the same rules as every other request: blocklist, robots.txt, 
 challenge blocks the host. It's a plain headless Chromium sending our own User-Agent: no stealth
 plugins, no fingerprint changes.
 
-Playwright needs subprocess support, which the selector event loop psycopg requires on Windows
-doesn't have. So it runs its sync API on one thread of its own.
+Playwright's sync API runs on one thread of its own, so the browser never blocks the event loop. It
+started there because the old psycopg driver needed a selector event loop on Windows, which can't
+start subprocesses; with asyncpg, Playwright's async API would work on the main loop too.
 """
 
 from __future__ import annotations

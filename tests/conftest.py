@@ -5,7 +5,6 @@ import os
 import socket
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
-from typing import Any
 
 import pytest
 from alembic import command
@@ -13,13 +12,12 @@ from alembic.config import Config
 from sqlalchemy import make_url, text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from db import aio
 from db.engine import create_engine
 from finder.config import get_settings
 
 ROOT = Path(__file__).resolve().parent.parent
 TEST_DATABASE_URL = os.environ.get(
-    "FINDER_TEST_DATABASE_URL", "postgresql+psycopg://finder:finder@localhost:5433/finder_test"
+    "FINDER_TEST_DATABASE_URL", "postgresql+asyncpg://finder:finder@localhost:5433/finder_test"
 )
 
 
@@ -44,10 +42,6 @@ def alembic_config() -> Config:
     cfg.attributes["configure_logger"] = False
     cfg.attributes["database_url"] = TEST_DATABASE_URL
     return cfg
-
-
-def pytest_asyncio_loop_factories(config: pytest.Config, item: pytest.Item) -> dict[str, Any]:
-    return {"loop": aio.loop_factory}
 
 
 def _port_open(host: str, port: int) -> bool:
@@ -105,6 +99,6 @@ def migrated_database_url(alembic_config: Config) -> str:
         finally:
             await engine.dispose()
 
-    aio.run(wipe())
+    asyncio.run(wipe())
     command.upgrade(alembic_config, "head")
     return TEST_DATABASE_URL

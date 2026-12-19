@@ -1,4 +1,4 @@
-"""Alembic environment (async, psycopg).
+"""Alembic environment (async, asyncpg).
 
 The URL comes from ``config.attributes["database_url"]`` when set programmatically (tests),
 otherwise from ``FINDER_DATABASE_URL`` via ``db.config``.
@@ -6,12 +6,12 @@ otherwise from ``FINDER_DATABASE_URL`` via ``db.config``.
 
 from __future__ import annotations
 
+import asyncio
 from logging.config import fileConfig
 
 from alembic import context
 from sqlalchemy.engine import Connection
 
-from db import aio
 from db.config import DatabaseSettings
 from db.engine import create_engine
 from db.models import Base
@@ -57,4 +57,4 @@ async def run_migrations_online() -> None:
 if context.is_offline_mode():
     run_migrations_offline()
 else:
-    aio.run(run_migrations_online())
+    asyncio.run(run_migrations_online())

@@ -229,7 +229,7 @@ Use a scratch database rather than the owner's real one:
 docker compose exec postgres createdb -U finder finder_scratch
 ```
 
-Then set `FINDER_DATABASE_URL=postgresql+psycopg://finder:finder@localhost:5433/finder_scratch` in
+Then set `FINDER_DATABASE_URL=postgresql+asyncpg://finder:finder@localhost:5433/finder_scratch` in
 your shell and run `uv run alembic upgrade head`. After that you can use any command:
 
 ```bash
@@ -523,11 +523,14 @@ New `Literal` values in `schemas/offer.py` change CHECK constraints, so they nee
 
 ## 8. Gotchas
 
-- **Windows and async psycopg** need a selector event loop. Always use `db.aio.run()` /
-  `aio.loop_factory`; the CLI, Alembic and tests already do. A bare `asyncio.run()` fails on
-  Windows.
-- **Playwright runs on its own thread** (`web/fetch/browser.py`), because it needs subprocesses, which
-  the selector loop can't start on Windows.
+- **A failure to connect is an `OperationalError`.** asyncpg reports network errors (refused,
+  timed out, unknown host) as plain `OSError`. `db.engine.create_engine` turns them, and refused
+  logins, into `OperationalError`, so catch that, never `OSError`, which would also catch file
+  errors. Use `exc.driver_exception` to see asyncpg's own error (`InvalidPasswordError`, ...).
+- **Database URLs name the driver**: `postgresql+asyncpg://...`. Plain `asyncio.run()` is fine on
+  every platform.
+- **Playwright runs on its own thread** (`web/fetch/browser.py`), on its sync API. It started there
+  because psycopg needed a selector loop on Windows; with asyncpg the async API would work too.
 - **`fold()` turns newlines into spaces.** `eligibility/geo.fold()` lowercases and strips accents
   while keeping offsets, but every newline becomes a space, so line-anchored patterns stop
   matching. Fold line by line when line structure matters (as `crawl/classify.py` does).

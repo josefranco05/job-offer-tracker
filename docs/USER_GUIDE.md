@@ -404,7 +404,7 @@ Every setting is an environment variable starting with `FINDER_`. Put them in `.
 
 | Variable | Default | |
 |---|---|---|
-| `FINDER_DATABASE_URL` | `postgresql+psycopg://finder:finder@localhost:5433/finder` | Matches `docker-compose.yml`. |
+| `FINDER_DATABASE_URL` | `postgresql+asyncpg://finder:finder@localhost:5433/finder` | Matches `docker-compose.yml`. |
 
 ### LLM (optional)
 
@@ -565,6 +565,14 @@ Docker Desktop isn't running, or the database container is stopped. Start Docker
 ```bash
 docker compose up -d
 ```
+
+The text in brackets says more: a wrong password or database name in `FINDER_DATABASE_URL` shows
+up here too.
+
+### "No module named 'psycopg'"
+
+Your `.env` still names the old database driver. In `FINDER_DATABASE_URL` (and
+`FINDER_TEST_DATABASE_URL`, if set), change `postgresql+psycopg://` to `postgresql+asyncpg://`.
 
 ### "The database schema is out of date"
 

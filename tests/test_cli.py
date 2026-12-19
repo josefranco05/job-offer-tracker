@@ -105,7 +105,7 @@ def test_unmigrated_database_is_explained(
 def test_show_reports_unreachable_database(
     config_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("FINDER_DATABASE_URL", "postgresql+psycopg://x:y@127.0.0.1:1/none")
+    monkeypatch.setenv("FINDER_DATABASE_URL", "postgresql+asyncpg://x:y@127.0.0.1:1/none")
     # Windows retries refused connections until the timeout; keep the test fast.
     monkeypatch.setattr(
         finder_cli, "create_engine", functools.partial(create_engine, connect_timeout=1)

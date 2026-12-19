@@ -24,12 +24,12 @@ def test_defaults_match_claude_md() -> None:
 
 
 def test_env_vars_with_prefix(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("FINDER_DATABASE_URL", "postgresql+psycopg://u:p@db:5432/x")
+    monkeypatch.setenv("FINDER_DATABASE_URL", "postgresql+asyncpg://u:p@db:5432/x")
     monkeypatch.setenv("FINDER_LLM_STRICT", "false")
     monkeypatch.setenv("FINDER_LLM_MAX_CALLS_PER_RUN", "7")
     monkeypatch.setenv("FINDER_LLM_API_KEY", "sk-test")
     s = get_settings()
-    assert s.database.url == "postgresql+psycopg://u:p@db:5432/x"
+    assert s.database.url == "postgresql+asyncpg://u:p@db:5432/x"
     assert s.llm.strict is False
     assert s.llm.max_calls_per_run == 7
     assert s.llm.api_key is not None

@@ -15,7 +15,6 @@ import typer
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from db import aio
 from db.engine import create_engine, session_scope
 from llm.base import LLMError, LLMProvider
 from tailor import store
@@ -89,11 +88,11 @@ def _db[T](settings: TailorSettings, work: Callable[[AsyncEngine], Awaitable[T]]
             await engine.dispose()
 
     try:
-        return aio.run(go())
+        return asyncio.run(go())
     except DBAPIError as exc:
         _fail(
             "Database error. Is it running (`docker compose up -d`) and migrated "
-            f"(`uv run alembic upgrade head`)? {type(exc.orig).__name__}"
+            f"(`uv run alembic upgrade head`)? {type(exc.driver_exception).__name__}"
         )
 
 

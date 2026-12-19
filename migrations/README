@@ -1,4 +1,4 @@
-Alembic migrations (async, psycopg). Database URL comes from FINDER_DATABASE_URL.
+Alembic migrations (async, asyncpg). Database URL comes from FINDER_DATABASE_URL.
 
   uv run alembic upgrade head                          # apply
   uv run alembic revision --autogenerate -m "message"  # new revision from model changes

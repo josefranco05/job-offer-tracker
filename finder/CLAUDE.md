@@ -51,7 +51,7 @@ The full system will have several components (finder → scorer → CV tailor �
 - Python **3.15**, managed with **uv**. Lint and format with **ruff**, type-check with **mypy** (strict on `finder/`).
 - **httpx** (async) for fetching. **Playwright** for JS-rendered pages, remembered per domain (see §7.3).
 - **selectolax** for HTML parsing, **extruct** for JSON-LD and microdata, **trafilatura** for main-content extraction.
-- **PostgreSQL 16** through **SQLAlchemy 2.0** (async, psycopg) with **Alembic** migrations. `docker-compose.yml` runs local Postgres with a named volume.
+- **PostgreSQL 16** through **SQLAlchemy 2.0** (async, asyncpg) with **Alembic** migrations. `docker-compose.yml` runs local Postgres with a named volume.
 - **Pydantic v2** for all schemas.
 - **Typer** for the CLI.
 - **LLM: DeepSeek via the official `openai` SDK** (OpenAI-compatible API). Calls go through the shared top-level `llm/` package: a provider interface (`llm/base.py`) with one implementation, `llm/openai_compat.py`, configured by base URL, API key and model name, so any OpenAI-compatible provider can be swapped in. **The LLM is a fallback, never the first tool.**
@@ -100,7 +100,6 @@ db/                      # shared by every component (top level, not part of fin
   config.py              # DatabaseSettings: FINDER_DATABASE_URL
   engine.py              # create_engine, session_scope
   models.py              # SQLAlchemy tables
-  aio.py                 # event loop that async psycopg can use on Windows
 cli/                     # command-line apps (top level): imports components, nothing imports it
   finder.py              # typer app: run, poll-feeds, discover-boards, poll-ats, crawl, seed, show, stats, explain
 schemas/                 # shared by every component (top level, not part of finder)
