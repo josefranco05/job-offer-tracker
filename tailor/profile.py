@@ -16,6 +16,7 @@ from typing import Literal
 import yaml
 from pydantic import ValidationError
 
+from common.text import Quantity, fold, quantities, words
 from schemas.profile import (
     ID_PATTERN,
     Experience,
@@ -25,7 +26,6 @@ from schemas.profile import (
     Skill,
     parse_year_month,
 )
-from tailor.text import Quantity, fold, quantities, words
 
 
 class ProfileError(Exception):

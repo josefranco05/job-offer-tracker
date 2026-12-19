@@ -1,7 +1,6 @@
 """Text helpers for deterministic checks: folding, numbers with their units, terms, tokens.
 
-Pure functions only. ``fold`` is a copy of ``finder.eligibility.geo.fold``: the tailor may not
-import ``finder`` (tailor/CLAUDE.md §3).
+Pure functions only.
 """
 
 from __future__ import annotations

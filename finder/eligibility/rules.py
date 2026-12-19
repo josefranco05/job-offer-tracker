@@ -12,6 +12,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+from common.text import fold
 from finder.eligibility.geo import (
     HOME,
     KNOWN_CODES,
@@ -19,7 +20,6 @@ from finder.eligibility.geo import (
     Place,
     evaluate_places,
     find_places,
-    fold,
 )
 from schemas.normalize import is_location_phrase
 from schemas.offer import RemoteType, Verdict

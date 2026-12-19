@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import re
 
-from finder.eligibility.geo import find_places, fold
+from common.text import fold
+from finder.eligibility.geo import find_places
 from web.page import Page
 
 MAX_LOCATION_CHARS = 90

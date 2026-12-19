@@ -12,7 +12,7 @@ from pathlib import Path
 import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
-from finder.eligibility.geo import fold
+from common.text import fold
 
 # "Desarrollador/a", "Ingeniero(a)" → the masculine base form.
 _GENDER = re.compile(r"[/(](?:a|o|as|os)\)?(?![\w])")

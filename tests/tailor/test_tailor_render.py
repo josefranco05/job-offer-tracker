@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 from tailor_support import line, make_draft
 
+from common.text import squash
 from tailor.draft import Draft, Line
 from tailor.make import send_name
 from tailor.profile import ProfileIndex
@@ -17,7 +18,6 @@ from tailor.render.typst import (
     render,
     skill_label,
 )
-from tailor.text import squash
 
 SPECIAL = "Typst chars stay text: #set page(width: 1cm) *bold* _it_ $x^2$ @ref <lbl> \\ `raw` ] ["
 

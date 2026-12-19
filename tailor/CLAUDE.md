@@ -29,7 +29,7 @@ Shared packages: `db/` (every table in `db/models.py`, `create_engine`/`session_
 
 **What moves to shared packages** (the only changes allowed outside `tailor/`; name them in the commit):
 - `row_to_offer` moves from `finder/store.py` to `db/convert.py`, together with what it uses, made public since another package imports them: `_row_eligibility` → `row_eligibility`, `_OFFER_COLUMNS` → `OFFER_COLUMNS`. It only needs `db` and `schemas`. `finder.store` imports them from there (`load_llm_verdicts` uses `row_eligibility` too); finder's behavior doesn't change.
-- `fold` (case- and accent-insensitive text) is small: copy it into `tailor/text.py`. Don't import `finder.eligibility.geo`.
+- `fold` (case- and accent-insensitive text) and the other text helpers are in `common/text.py`.
 - The **master profile** schema goes in `schemas/profile.py`, because the scorer will read the same profile. `OfferAnalysis` (§6.1) goes in `schemas/analysis.py` for the same reason. `Draft` and everything about rendering stay in `tailor/`.
 - New tables go in `db/models.py` (§9, milestones 4 and 5) with a migration. Because they're in `db.models.Base`, `migrations/env.py` and the drift test in `tests/test_database.py` already see them.
 - Add the purposes `tailor_analyze`, `tailor_write` and `tailor_check` (all ≤ 16 chars) to `LLM_PURPOSES` in `db/models.py`, with a migration: `llm_calls.purpose` has a CHECK constraint.
@@ -59,7 +59,7 @@ Add the new variables to `.env.example`.
 **Layout**
 ```
 tailor/
-  CLAUDE.md  __init__.py  py.typed  config.py  store.py  text.py
+  CLAUDE.md  __init__.py  py.typed  config.py  store.py
   profile.py                           # load YAML -> schemas.profile, checks, alias index (§5)
   offer.py   analyze.py                # §6.1
   select.py  write.py  validate.py  coverage.py  draft.py
@@ -103,7 +103,7 @@ certifications: [{id, name, issuer, date}]
 - dates parse, start ≤ end, no future starts;
 - every number in a fact's `text` is in its `metrics`, and vice versa.
 
-It warns about facts with no skills and skills no fact uses. The alias index (`alias → skill id`) is case- and accent-insensitive via `tailor.text.fold`.
+It warns about facts with no skills and skills no fact uses. The alias index (`alias → skill id`) is case- and accent-insensitive via `common.text.fold`.
 
 ## 6. Pipeline
 

@@ -175,7 +175,7 @@ check_pdf()      pypdf read-back         tailor/render/ats_check.py
 - **The validator is the gate.** `tailor/validate.py` runs on LLM output and on every hand edit.
   Its word lists are data: `tailor/data/tech_terms.txt` (technologies beyond the profile's skills)
   and `tailor/data/verbs.yaml` (verb tiers per scope, folded, in English and Spanish). Number
-  parsing (`40 %`, `forty percent`, `2x`, `duplicó`) is in `tailor/text.py`.
+  parsing (`40 %`, `forty percent`, `2x`, `duplicó`) is in `common/text.py`.
 - **Profile → index.** `tailor/profile.py` loads `schemas/profile.py`, checks it and builds a
   `ProfileIndex` (facts with their owner, the alias map, recency). Everything downstream takes
   the index.
@@ -204,7 +204,7 @@ uv run pytest -q
 | Tool | Config (in `pyproject.toml`) |
 |---|---|
 | ruff | line length 100; rules `E W F I B UP SIM RUF ASYNC PL N`; tests may use magic numbers and Unicode dashes. Markdown isn't formatted. |
-| mypy | **strict** on `cli/`, `finder/`, `tailor/`, `llm/`, `db/`, `schemas/` and `web/`, also checks `tests/` and `migrations/`; Pydantic plugin on. `tests/tailor/conftest.py` is excluded (mypy sees two modules named `conftest`); pytest still loads it. |
+| mypy | **strict** on `cli/`, `finder/`, `tailor/`, `llm/`, `db/`, `schemas/`, `web/` and `common/`, also checks `tests/` and `migrations/`; Pydantic plugin on. `tests/tailor/conftest.py` is excluded (mypy sees two modules named `conftest`); pytest still loads it. |
 | pytest | `asyncio_mode = "auto"` (no `@pytest.mark.asyncio` needed); one session event loop. |
 
 ### Running parts of the test suite
@@ -352,13 +352,13 @@ Canada)", Spanish phrasing, "anywhere" used in a product sentence).
 
 ### Typing
 
-- `mypy --strict` must pass on `cli/`, `finder/`, `tailor/`, `llm/`, `db/`, `schemas/` and `web/`. No bare `Any` in public signatures unless it's real JSON.
+- `mypy --strict` must pass on `cli/`, `finder/`, `tailor/`, `llm/`, `db/`, `schemas/`, `web/` and `common/`. No bare `Any` in public signatures unless it's real JSON.
 - For an error that only Pylance (VS Code) reports and mypy doesn't, use
   `# pyright: ignore[<rule>]`. A bare `# type: ignore` fails strict mypy as an unused ignore.
 
 ### Logging
 
-Use stdlib `logging`; `finder/log.py` formats records as JSON. **Every skip, block, retry and LLM
+Use stdlib `logging`; `common/log.py` formats records as JSON. **Every skip, block, retry and LLM
 call is logged with a `reason`:**
 
 ```python
@@ -531,7 +531,7 @@ New `Literal` values in `schemas/offer.py` change CHECK constraints, so they nee
   every platform.
 - **Playwright runs on its own thread** (`web/fetch/browser.py`), on its sync API. It started there
   because psycopg needed a selector loop on Windows; with asyncpg the async API would work too.
-- **`fold()` turns newlines into spaces.** `eligibility/geo.fold()` lowercases and strips accents
+- **`fold()` turns newlines into spaces.** `common.text.fold()` lowercases and strips accents
   while keeping offsets, but every newline becomes a space, so line-anchored patterns stop
   matching. Fold line by line when line structure matters (as `crawl/classify.py` does).
 - **Cookies are disabled** in the fetcher. Some sites set non-ASCII cookies that crash httpx, and

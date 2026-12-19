@@ -9,7 +9,7 @@ from typing import Any
 
 import pypdf
 
-from tailor.text import squash
+from common.text import squash
 
 # Dates must sit next to their role: the date range starts within this many characters of the
 # company name in the extracted text (they share one line in the template).

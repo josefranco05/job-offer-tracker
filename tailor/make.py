@@ -15,6 +15,7 @@ from typing import Literal
 
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from common.text import slug
 from db.engine import session_scope
 from llm.base import Budget, CallRecord, LLMError, LLMProvider
 from llm.openai_compat import provider_from_settings
@@ -30,7 +31,6 @@ from tailor.render.ats_check import AtsReport, Expected, check_pdf
 from tailor.render.typst import Rendered, build_document, render
 from tailor.review import review
 from tailor.select import select_facts
-from tailor.text import slug
 from tailor.validate import Finding, Report, Vocabulary, build_vocabulary, validate_draft
 from tailor.write import write_content, write_cover_note, writer_input
 

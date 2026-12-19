@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import logging
 
-from finder.log import JsonFormatter
+from common.log import JsonFormatter
 
 
 def test_json_formatter_includes_extra_fields() -> None:

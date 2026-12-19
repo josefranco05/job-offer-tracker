@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import hashlib
 
+from common.text import squash
 from llm.base import LLMProvider, Prompt
 from schemas.analysis import OfferAnalysis
 from tailor.offer import Posting
-from tailor.text import squash
 
 # Bump when SYSTEM_PROMPT changes: cached analyses from the old prompt are then not reused.
 PROMPT_VERSION = "a1"

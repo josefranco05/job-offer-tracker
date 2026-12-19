@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import logging
 import os
 from collections.abc import Awaitable, Callable
 from datetime import UTC, date, datetime
@@ -15,6 +14,7 @@ import typer
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from common.log import configure_plain_logging
 from db.engine import create_engine, session_scope
 from llm.base import LLMError, LLMProvider
 from tailor import store
@@ -60,9 +60,7 @@ def _fail(message: str) -> NoReturn:
 
 @app.callback()
 def main() -> None:
-    logging.basicConfig(
-        level=get_settings().log_level.upper(), format="%(levelname)s %(name)s %(message)s"
-    )
+    configure_plain_logging(get_settings().log_level)
 
 
 def _index(settings: TailorSettings, path: Path | None = None) -> ProfileIndex:

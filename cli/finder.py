@@ -12,9 +12,9 @@ from typing import TYPE_CHECKING, Annotated, Any, NoReturn
 
 import typer
 
+from common.log import configure_logging
 from db.engine import create_engine, session_scope
 from finder.config import get_settings
-from finder.log import configure_logging
 from finder.roles import RoleFilter
 from finder.seeds import AtsName, BoardSeed, SeedError, add_seed, validate_domain
 from finder.sources.registry import fingerprint_url

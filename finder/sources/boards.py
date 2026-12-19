@@ -25,8 +25,8 @@ from datetime import datetime, timedelta
 from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from common.text import fold
 from db.models import AtsBoard, Domain, OfferRow
-from finder.eligibility.geo import fold
 from finder.seeds import ATS_NAMES, AtsName
 from finder.sources.directory import DirectoryCompany
 from finder.sources.registry import find_boards

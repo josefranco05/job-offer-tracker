@@ -5,10 +5,10 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
+from common.text import TermMatcher
 from schemas.analysis import OfferAnalysis
 from schemas.profile import SCOPE_RANK, Summary
 from tailor.profile import FactRef, ProfileIndex
-from tailor.text import TermMatcher
 
 MAX_FACTS = {1: 24, 2: 40}
 RECENT_ROLES = 3

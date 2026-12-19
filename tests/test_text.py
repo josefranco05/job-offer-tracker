@@ -1,4 +1,4 @@
-"""Text helpers: numbers with units, term matching, tokens (tailor/text.py)."""
+"""Text helpers: numbers with units, term matching, tokens (common/text.py)."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ from decimal import Decimal
 
 import pytest
 
-from tailor.text import Quantity, TermMatcher, fold, quantities, slug, squash, tokens
+from common.text import Quantity, TermMatcher, fold, quantities, slug, squash, tokens
 
 
 def q(value: str, unit: str = "") -> Quantity:

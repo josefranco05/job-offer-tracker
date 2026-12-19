@@ -7,8 +7,9 @@ from typing import Any
 import pytest
 from fakes import make_offer
 
+from common.text import fold
 from finder.eligibility.classifier import CompanyMemory, assess, decide, learn_company
-from finder.eligibility.geo import find_places, fold
+from finder.eligibility.geo import find_places
 from schemas.offer import RemoteType, Verdict
 from web.extract.jsonld import StructuredLocation
 

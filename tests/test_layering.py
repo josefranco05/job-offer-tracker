@@ -1,6 +1,6 @@
 """Import rules between packages.
 
-Shared packages (``db``, ``schemas``, ``llm``, ``web``) are used by every component, so they import
+Shared packages (``SHARED`` below) are used by every component, so they import
 none of them. Components don't import each other: what two of them need goes in a shared package.
 ``cli`` sits on top: it may import everything, nothing imports it, and it's the only user of Typer.
 """
@@ -14,11 +14,12 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 COMPONENTS = {"finder", "tailor", "scorer"}
-SHARED = {"db", "schemas", "llm", "web"}
+SHARED = {"db", "schemas", "llm", "web", "common"}
 OURS = COMPONENTS | SHARED | {"cli"}
 
 # Package -> the packages of ours it may import (besides itself).
 ALLOWED: dict[str, set[str]] = {
+    "common": set(),
     "schemas": set(),
     "llm": set(),
     "db": {"schemas"},

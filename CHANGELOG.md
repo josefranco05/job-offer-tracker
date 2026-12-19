@@ -1,5 +1,15 @@
 # Changelog
 
+# Shared packages
+
+## `common`: text helpers and logging (2026-12-18)
+
+- `tailor/text.py` → `common/text.py`, and `finder/log.py` → `common/log.py`. Every component can
+  use them; `common` imports nothing of ours.
+- `fold()` existed twice (finder and tailor, identical). There is one now, in `common.text`.
+- The tailor's plain log format is `common.log.configure_plain_logging()`. Both commands log exactly
+  as before.
+
 # CLI (shared)
 
 ## Extracted from the components (2026-12-18)

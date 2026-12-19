@@ -44,3 +44,8 @@ def configure_logging(level: str = "INFO") -> None:
     warnings.filterwarnings("ignore", message="SOCKS support in urllib3")
     logging.getLogger("trafilatura").setLevel(logging.ERROR)
     logging.getLogger("httpx").setLevel(logging.WARNING)  # one line per request, URL included
+
+
+def configure_plain_logging(level: str = "WARNING") -> None:
+    """One readable line per record, for commands a person runs and watches."""
+    logging.basicConfig(level=level.upper(), format="%(levelname)s %(name)s %(message)s")

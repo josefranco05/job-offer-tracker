@@ -8,11 +8,10 @@ including the "LATAM (Brazil only)" trap and "anywhere except ..." exclusions.
 from __future__ import annotations
 
 import re
-import unicodedata
 from dataclasses import dataclass
-from functools import lru_cache
 from typing import Literal
 
+from common.text import fold
 from schemas.offer import Verdict
 
 HOME = "CO"
@@ -245,21 +244,6 @@ class AreaVerdict:
     verdict: Verdict
     confidence: float
     regions: tuple[str, ...]
-
-
-@lru_cache(maxsize=4096)
-def _fold_char(ch: str) -> str:
-    if ch in (chr(0x2018), chr(0x2019)):  # curly apostrophes
-        return "'"
-    if ch.isspace():
-        return " "
-    base = unicodedata.normalize("NFKD", ch)[0].lower()
-    return base if len(base) == 1 else ch
-
-
-def fold(text: str) -> str:
-    """Lowercase, accent-free copy of ``text`` with the same length (offsets stay valid)."""
-    return "".join(_fold_char(ch) for ch in text)
 
 
 def _build_aliases() -> dict[str, tuple[str, PlaceKind]]:
