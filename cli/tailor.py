@@ -14,14 +14,7 @@ import typer
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from common.log import configure_plain_logging
-from db.engine import create_engine, session_scope
-from llm.base import LLMError, LLMProvider
-from tailor import store
-from tailor.config import TailorSettings, get_settings
-from tailor.draft import DraftError, draft_hash, load_draft
-from tailor.offer import Posting, PostingError, posting_from_db, posting_from_file
-from tailor.profile import (
+from candidate.profile import (
     ProfileError,
     ProfileIndex,
     build_index,
@@ -30,6 +23,13 @@ from tailor.profile import (
     profile_hash,
     profile_stats,
 )
+from common.log import configure_plain_logging
+from db.engine import create_engine, session_scope
+from llm.base import LLMError, LLMProvider
+from tailor import store
+from tailor.config import TailorSettings, get_settings
+from tailor.draft import DraftError, draft_hash, load_draft
+from tailor.offer import Posting, PostingError, posting_from_db, posting_from_file
 from tailor.validate import Finding, Report
 
 app = typer.Typer(

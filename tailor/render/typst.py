@@ -16,11 +16,11 @@ from typing import Any
 import pypdf
 import typst
 
+from candidate.profile import ProfileIndex
 from common.text import fold
 from schemas.analysis import Language
 from schemas.profile import parse_year_month
 from tailor.draft import Draft
-from tailor.profile import ProfileIndex
 
 log = logging.getLogger(__name__)
 

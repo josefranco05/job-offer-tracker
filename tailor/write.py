@@ -13,10 +13,10 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from candidate.profile import ProfileIndex
 from llm.base import LLMProvider, Prompt
 from schemas.analysis import Language, OfferAnalysis
 from tailor.draft import CVContent, Line, LineRef, RoleBlock, iter_lines
-from tailor.profile import ProfileIndex
 from tailor.select import RECENT_ROLES, Selection
 from tailor.validate import Report, Vocabulary, check_line, drop_invalid, validate_draft
 

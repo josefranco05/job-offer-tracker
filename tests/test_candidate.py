@@ -1,4 +1,4 @@
-"""Master profile: loading, checks, alias index, stats (tailor/CLAUDE.md §5)."""
+"""Master profile: loading, checks, alias index, stats, matching an offer (tailor/CLAUDE.md §5)."""
 
 from __future__ import annotations
 
@@ -8,10 +8,10 @@ from typing import Any
 
 import pytest
 import yaml
-from tailor_support import EXAMPLE
+from fakes import EXAMPLE, fixture_analysis
 
-from schemas.profile import MasterProfile
-from tailor.profile import (
+from candidate.match import match_requirements
+from candidate.profile import (
     ProfileError,
     ProfileIndex,
     build_index,
@@ -19,6 +19,7 @@ from tailor.profile import (
     load_profile,
     profile_stats,
 )
+from schemas.profile import MasterProfile
 
 TODAY = date(2026, 12, 18)
 
@@ -174,3 +175,15 @@ def test_build_index_on_minimal_profile() -> None:
     index = build_index(profile)
     assert index.facts == {}
     assert check_profile(profile, TODAY) == []
+
+
+# --- matching an offer ----------------------------------------------------------------------
+
+
+def test_requirements_map_through_aliases_only(index: ProfileIndex) -> None:
+    mapped = match_requirements(fixture_analysis(), index)
+    assert mapped["r1"] == {"python"}
+    assert mapped["r2"] == {"postgresql"}  # "Postgres" is an alias
+    assert mapped["r3"] == {"kubernetes", "aws"}
+    assert mapped["r4"] == set()  # Rust: not in the profile, stays a gap
+    assert mapped["r5"] == {"kafka"}

@@ -5,8 +5,8 @@ from __future__ import annotations
 import pytest
 from tailor_support import line, valid_content
 
+from candidate.profile import ProfileIndex
 from tailor.draft import CVContent, Draft, Line, RoleBlock
-from tailor.profile import ProfileIndex
 from tailor.validate import Vocabulary, drop_invalid, validate_draft
 
 # (case, bullet text, sources, expected error code or None). The bullet goes into the role that

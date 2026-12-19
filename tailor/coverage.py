@@ -11,10 +11,10 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from candidate.profile import ProfileIndex
 from common.text import TermMatcher
 from schemas.analysis import OfferAnalysis, RequirementKind
 from tailor.draft import CVContent, iter_lines
-from tailor.profile import ProfileIndex
 
 Status = Literal["covered", "partial", "gap"]
 _ORDER: dict[str, int] = {"gap": 0, "partial": 1, "covered": 2}

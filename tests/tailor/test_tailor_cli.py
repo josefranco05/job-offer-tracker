@@ -6,15 +6,15 @@ from pathlib import Path
 
 import pytest
 import yaml
-from fakes import ScriptedLLM
-from tailor_support import EXAMPLE, FIXTURES, fixture_analysis, make_draft, valid_content
+from fakes import EXAMPLE, FIXTURES, ScriptedLLM, fixture_analysis
+from tailor_support import make_draft, valid_content
 from typer.testing import CliRunner
 
+from candidate.profile import ProfileIndex
 from cli.tailor import app
 from schemas.analysis import OfferAnalysis
 from tailor import make as make_module
 from tailor.draft import CVContent, load_draft, save_draft
-from tailor.profile import ProfileIndex
 from tailor.review import ReviewAnswer
 
 runner = CliRunner()

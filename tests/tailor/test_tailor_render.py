@@ -5,10 +5,10 @@ from __future__ import annotations
 import pytest
 from tailor_support import line, make_draft
 
+from candidate.profile import ProfileIndex
 from common.text import squash
 from tailor.draft import Draft, Line
 from tailor.make import send_name
-from tailor.profile import ProfileIndex
 from tailor.render.ats_check import Expected, check_pdf, extract_text
 from tailor.render.typst import (
     MIN_MARGIN_CM,

@@ -5,9 +5,11 @@ from __future__ import annotations
 import json
 
 import pytest
-from fakes import ScriptedLLM
-from tailor_support import fixture_analysis, line, valid_content
+from fakes import ScriptedLLM, fixture_analysis
+from tailor_support import line, valid_content
 
+from candidate.match import match_requirements
+from candidate.profile import ProfileIndex
 from llm.base import LLMError
 from schemas.analysis import OfferAnalysis
 from tailor.analyze import analysis_key, analysis_prompt, analyze, keep_verbatim
@@ -15,9 +17,8 @@ from tailor.coverage import build_coverage, coverage_markdown
 from tailor.draft import CVContent, Draft
 from tailor.make import safe_review
 from tailor.offer import Posting
-from tailor.profile import ProfileIndex
 from tailor.review import Flag, ReviewAnswer, review_input
-from tailor.select import match_requirements, select_facts
+from tailor.select import select_facts
 from tailor.validate import Vocabulary
 from tailor.write import CoverNote, write_content, write_cover_note, writer_input, writer_prompt
 
@@ -54,15 +55,6 @@ async def test_analyze_calls_the_llm_once_and_filters(posting: Posting) -> None:
 
 
 # --- selection ------------------------------------------------------------------------------
-
-
-def test_requirements_map_through_aliases_only(posting: Posting, index: ProfileIndex) -> None:
-    mapped = match_requirements(keep_verbatim(fixture_analysis(), posting), index)
-    assert mapped["r1"] == {"python"}
-    assert mapped["r2"] == {"postgresql"}  # "Postgres" is an alias
-    assert mapped["r3"] == {"kubernetes", "aws"}
-    assert mapped["r4"] == set()  # Rust: not in the profile, stays a gap
-    assert mapped["r5"] == {"kafka"}
 
 
 def test_selection_ranks_must_matches_first_and_keeps_recent_roles(

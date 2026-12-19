@@ -176,7 +176,7 @@ check_pdf()      pypdf read-back         tailor/render/ats_check.py
   Its word lists are data: `tailor/data/tech_terms.txt` (technologies beyond the profile's skills)
   and `tailor/data/verbs.yaml` (verb tiers per scope, folded, in English and Spanish). Number
   parsing (`40 %`, `forty percent`, `2x`, `duplicó`) is in `common/text.py`.
-- **Profile → index.** `tailor/profile.py` loads `schemas/profile.py`, checks it and builds a
+- **Profile → index.** `candidate/profile.py` loads `schemas/profile.py`, checks it and builds a
   `ProfileIndex` (facts with their owner, the alias map, recency). Everything downstream takes
   the index.
 - **The LLM never sees contact details.** `writer_input()` builds the only payload the writer gets.
@@ -204,7 +204,7 @@ uv run pytest -q
 | Tool | Config (in `pyproject.toml`) |
 |---|---|
 | ruff | line length 100; rules `E W F I B UP SIM RUF ASYNC PL N`; tests may use magic numbers and Unicode dashes. Markdown isn't formatted. |
-| mypy | **strict** on `cli/`, `finder/`, `tailor/`, `llm/`, `db/`, `schemas/`, `web/` and `common/`, also checks `tests/` and `migrations/`; Pydantic plugin on. `tests/tailor/conftest.py` is excluded (mypy sees two modules named `conftest`); pytest still loads it. |
+| mypy | **strict** on `cli/`, `finder/`, `tailor/`, `llm/`, `db/`, `schemas/`, `web/`, `common/` and `candidate/`, also checks `tests/` and `migrations/`; Pydantic plugin on. `tests/tailor/conftest.py` is excluded (mypy sees two modules named `conftest`); pytest still loads it. |
 | pytest | `asyncio_mode = "auto"` (no `@pytest.mark.asyncio` needed); one session event loop. |
 
 ### Running parts of the test suite
@@ -352,7 +352,7 @@ Canada)", Spanish phrasing, "anywhere" used in a product sentence).
 
 ### Typing
 
-- `mypy --strict` must pass on `cli/`, `finder/`, `tailor/`, `llm/`, `db/`, `schemas/`, `web/` and `common/`. No bare `Any` in public signatures unless it's real JSON.
+- `mypy --strict` must pass on `cli/`, `finder/`, `tailor/`, `llm/`, `db/`, `schemas/`, `web/`, `common/` and `candidate/`. No bare `Any` in public signatures unless it's real JSON.
 - For an error that only Pylance (VS Code) reports and mypy doesn't, use
   `# pyright: ignore[<rule>]`. A bare `# type: ignore` fails strict mypy as an unused ignore.
 

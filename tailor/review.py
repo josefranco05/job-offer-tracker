@@ -10,9 +10,9 @@ import json
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from candidate.profile import ProfileIndex
 from llm.base import LLMProvider, Prompt
 from tailor.draft import Draft, iter_lines
-from tailor.profile import ProfileIndex
 from tailor.validate import Finding
 
 SYSTEM_PROMPT = """\

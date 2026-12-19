@@ -2,7 +2,7 @@
 
 Read by the tailor now and the scorer later. These models only check shape; the rules that span
 several entries (unique IDs, known skill references, dates in order, numbers matching metrics) are
-in ``tailor.profile.check_profile`` so that every problem is reported at once.
+in ``candidate.profile.check_profile`` so that every problem is reported at once.
 """
 
 from __future__ import annotations

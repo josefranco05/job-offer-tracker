@@ -13,12 +13,14 @@ from pydantic import BaseModel
 from finder.dedupe import offer_id
 from finder.sources.base import UNCLASSIFIED
 from llm.base import Prompt
+from schemas.analysis import OfferAnalysis, Requirement
 from schemas.offer import Offer
 from web.fetch.blocklist import Blocklist
 from web.fetch.fetcher import Fetcher
 from web.fetch.ratelimit import RateLimiter
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
+EXAMPLE = FIXTURES.parents[1] / "examples" / "master.example.yaml"  # a fictional profile
 UA = "Mozilla/5.0 (test) (+contact: owner@example.invalid)"
 
 
@@ -145,3 +147,44 @@ class ScriptedLLM:
 
 def load_page(name: str) -> str:
     return (FIXTURES / "pages" / name).read_text(encoding="utf-8")
+
+
+def fixture_analysis() -> OfferAnalysis:
+    """What a good analysis of ``posting_backend.txt`` looks like, plus one invented requirement."""
+    return OfferAnalysis(
+        title="Senior Python Engineer",
+        seniority="senior",
+        language="en",
+        domain="fintech",
+        requirements=[
+            Requirement(
+                id="r1",
+                text="5+ years building backend services in Python",
+                kind="must",
+                skills=["Python"],
+            ),
+            Requirement(
+                id="r2",
+                text="Strong experience with Postgres and data modeling",
+                kind="must",
+                skills=["Postgres"],
+            ),
+            Requirement(
+                id="r3",
+                text="Experience running services on Kubernetes in AWS",
+                kind="must",
+                skills=["Kubernetes", "AWS"],
+            ),
+            Requirement(id="r4", text="Experience with Rust", kind="must", skills=["Rust"]),
+            Requirement(
+                id="r5",
+                text="Familiarity with Kafka or other event streaming",
+                kind="nice",
+                skills=["Kafka"],
+            ),
+            Requirement(id="r6", text="Excellent written English", kind="must", skills=[]),
+            # Not in the posting: the analysis step must drop it.
+            Requirement(id="r7", text="Ten years of Haskell", kind="must", skills=["Haskell"]),
+        ],
+        keywords=["Python", "Postgres", "Kubernetes", "AWS", "Kafka", "Rust", "Haskell"],
+    )

@@ -102,7 +102,7 @@ flowchart LR
 | `schemas/profile.py`, `schemas/analysis.py` | The master profile schema and `OfferAnalysis`, shared because the scorer will read them too. |
 | `db/convert.py` | `row_to_offer()`: an `offers` row → `schemas.Offer`. Used by finder and tailor. |
 | `cli/tailor.py` (top level), `tailor/make.py` | The `tailor` command; `make_cv()` runs the pipeline for one offer, `render_draft()` the render + ATS check. |
-| `tailor/profile.py` | Load and check the master profile, build the `ProfileIndex` (aliases, recency). |
+| `candidate/` (top level) | The candidate's side, imports only `common` and `schemas`. `profile.py`: load and check the master profile, build the `ProfileIndex` (aliases, recency). `match.py`: which profile skills an offer's requirements ask for. |
 | `tailor/offer.py`, `tailor/offer_url.py`, `tailor/analyze.py` | Offer from the DB, a file or a URL (read through `web/`); `tailor_analyze` with verbatim filtering and caching. |
 | `tailor/select.py`, `tailor/write.py` | Deterministic fact selection; `tailor_write` with one retry, then drop what's still invalid. Cover note. |
 | `tailor/validate.py`, `tailor/review.py` | The deterministic validator (errors and warnings) and the `tailor_check` review (warnings only). |

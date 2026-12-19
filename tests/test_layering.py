@@ -14,13 +14,14 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 COMPONENTS = {"finder", "tailor", "scorer"}
-SHARED = {"db", "schemas", "llm", "web", "common"}
+SHARED = {"db", "schemas", "llm", "web", "common", "candidate"}
 OURS = COMPONENTS | SHARED | {"cli"}
 
 # Package -> the packages of ours it may import (besides itself).
 ALLOWED: dict[str, set[str]] = {
     "common": set(),
     "schemas": set(),
+    "candidate": {"common", "schemas"},
     "llm": set(),
     "db": {"schemas"},
     # The fetcher remembers hosts in the database; the last extractor asks the LLM.

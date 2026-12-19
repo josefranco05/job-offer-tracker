@@ -2,6 +2,14 @@
 
 # Shared packages
 
+## `candidate`: reading the master profile (2026-12-18)
+
+- `tailor/profile.py` → `candidate/profile.py`: loading, checks and the skill/alias index.
+  `match_requirements()` (which profile skills an offer asks for) moved from `tailor/select.py` to
+  `candidate/match.py`. The scorer needs both.
+- `candidate` imports only `common` and `schemas`: no database, network or LLM. Choosing facts for a
+  CV stays in `tailor/select.py`. Behavior is unchanged.
+
 ## `common`: text helpers and logging (2026-12-18)
 
 - `tailor/text.py` → `common/text.py`, and `finder/log.py` → `common/log.py`. Every component can

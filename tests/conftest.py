@@ -9,11 +9,14 @@ from pathlib import Path
 import pytest
 from alembic import command
 from alembic.config import Config
+from fakes import EXAMPLE, FIXTURES
 from sqlalchemy import make_url, text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from candidate.profile import ProfileIndex, build_index, load_profile
 from db.engine import create_engine
 from finder.config import get_settings
+from tailor.offer import Posting
 
 ROOT = Path(__file__).resolve().parent.parent
 TEST_DATABASE_URL = os.environ.get(
@@ -102,3 +105,20 @@ def migrated_database_url(alembic_config: Config) -> str:
     asyncio.run(wipe())
     command.upgrade(alembic_config, "head")
     return TEST_DATABASE_URL
+
+
+# --- an offer and a candidate ---------------------------------------------------------------
+
+
+@pytest.fixture(scope="session")
+def index() -> ProfileIndex:
+    return build_index(load_profile(EXAMPLE))
+
+
+@pytest.fixture
+def posting() -> Posting:
+    text = (FIXTURES / "posting_backend.txt").read_text(encoding="utf-8")
+    title, _, description = text.partition("\n")
+    return Posting(
+        offer_id=None, company="Acme Pagos", title=title.strip(), description=description
+    )

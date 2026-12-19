@@ -7,12 +7,13 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
-from fakes import ScriptedLLM, make_offer
+from fakes import FIXTURES, ScriptedLLM, fixture_analysis, make_offer
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncEngine
-from tailor_support import FIXTURES, fixture_analysis, valid_content
+from tailor_support import valid_content
 
+from candidate.profile import ProfileIndex
 from db.engine import create_engine, session_scope
 from db.models import LlmCall, OfferAnalysisRow, TailoredCv
 from finder.store import upsert_offers
@@ -24,7 +25,6 @@ from tailor.config import TailorSettings
 from tailor.draft import CVContent, draft_hash, load_draft, save_draft
 from tailor.make import MakeOptions, Providers, make_cv, open_providers, record_render, render_draft
 from tailor.offer import PostingError, posting_from_db
-from tailor.profile import ProfileIndex
 from tailor.render.ats_check import extract_text
 from tailor.review import ReviewAnswer
 

@@ -5,10 +5,10 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
-from common.text import TermMatcher
+from candidate.match import match_requirements
+from candidate.profile import FactRef, ProfileIndex
 from schemas.analysis import OfferAnalysis
 from schemas.profile import SCOPE_RANK, Summary
-from tailor.profile import FactRef, ProfileIndex
 
 MAX_FACTS = {1: 24, 2: 40}
 RECENT_ROLES = 3
@@ -44,17 +44,6 @@ class Selection:
         """Skills the writer may list: those the offer asks for and those the facts show."""
         wanted: set[str] = set().union(*self.requirement_skills.values())
         return wanted | {s for f in self.facts for s in f.ref.fact.skills}
-
-
-def match_requirements(analysis: OfferAnalysis, index: ProfileIndex) -> dict[str, set[str]]:
-    """Profile skills each requirement asks for, through names and aliases only (§2 rule 3)."""
-    matcher = TermMatcher((t, sid) for sid, s in index.skills.items() for t in (s.name, *s.aliases))
-    matched: dict[str, set[str]] = {}
-    for req in analysis.requirements:
-        skills = {sid for term in req.skills if (sid := index.skill_for(term))}
-        skills |= {m.key for m in matcher.find(req.text)}
-        matched[req.id] = skills
-    return matched
 
 
 def select_facts(analysis: OfferAnalysis, index: ProfileIndex, *, pages: int = 2) -> Selection:

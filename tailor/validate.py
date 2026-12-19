@@ -16,10 +16,10 @@ from typing import Literal
 
 import yaml
 
+from candidate.profile import FactRef, ProfileIndex
 from common.text import Quantity, TermMatcher, fold, quantities, squash, tokens, words
 from schemas.profile import SCOPE_RANK
 from tailor.draft import CVContent, Draft, LineRef, RoleBlock, iter_lines
-from tailor.profile import FactRef, ProfileIndex
 
 MAX_BULLET_CHARS = 220
 MAX_PAGES = 2

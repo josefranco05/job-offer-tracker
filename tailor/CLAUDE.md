@@ -60,13 +60,14 @@ Add the new variables to `.env.example`.
 ```
 tailor/
   CLAUDE.md  __init__.py  py.typed  config.py  store.py
-  profile.py                           # load YAML -> schemas.profile, checks, alias index (§5)
   offer.py   analyze.py                # §6.1
   select.py  write.py  validate.py  coverage.py  draft.py
   render/    typst.py  ats_check.py    # §7
   templates/ cv.typ
   data/      tech_terms.txt  verbs.yaml
 cli/tailor.py                          # the `tailor` command (§8)
+candidate/profile.py                   # load YAML -> schemas.profile, checks, alias index (§5)
+candidate/match.py                     # profile skills each requirement asks for (§6.2)
 schemas/profile.py  schemas/analysis.py
 db/convert.py                          # row_to_offer, moved from finder/store.py
 examples/master.example.yaml           # fictional, complete; used by tests and docs
@@ -117,7 +118,7 @@ Input: an offer ID from the `offers` table (`OfferRow` → `db.convert.row_to_of
 - Cache the analysis in an `offer_analyses` table (in `db/models.py`), keyed by a hash of title + description + a prompt version, so re-tailoring is free.
 
 ### 6.2 Selection
-Deterministic first: map requirement skills to profile skills through the alias index, then score facts by musts covered, then nice-to-haves, then recency, then scope. The writer gets the analysis, the top ~40 facts and the summaries, and may only cite IDs it was given.
+Deterministic first: map requirement skills to profile skills through the alias index (`candidate/match.py`), then score facts by musts covered, then nice-to-haves, then recency, then scope. The writer gets the analysis, the top ~40 facts and the summaries, and may only cite IDs it was given.
 
 The 3 most recent roles always appear. Older roles are condensed or dropped to fit the page limit.
 

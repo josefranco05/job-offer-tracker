@@ -6,12 +6,11 @@ import os
 from collections.abc import Iterator
 
 import pytest
-from tailor_support import EXAMPLE, FIXTURES, make_draft
+from tailor_support import make_draft
 
+from candidate.profile import ProfileIndex
 from tailor.config import get_settings
 from tailor.draft import Draft
-from tailor.offer import Posting
-from tailor.profile import ProfileIndex, build_index, load_profile
 from tailor.validate import Vocabulary, build_vocabulary
 
 
@@ -26,11 +25,6 @@ def _isolated_tailor_settings(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]
 
 
 @pytest.fixture(scope="session")
-def index() -> ProfileIndex:
-    return build_index(load_profile(EXAMPLE))
-
-
-@pytest.fixture(scope="session")
 def vocab(index: ProfileIndex) -> Vocabulary:
     return build_vocabulary(index)
 
@@ -38,12 +32,3 @@ def vocab(index: ProfileIndex) -> Vocabulary:
 @pytest.fixture
 def draft(index: ProfileIndex) -> Draft:
     return make_draft(index)
-
-
-@pytest.fixture
-def posting() -> Posting:
-    text = (FIXTURES / "posting_backend.txt").read_text(encoding="utf-8")
-    title, _, description = text.partition("\n")
-    return Posting(
-        offer_id=None, company="Acme Pagos", title=title.strip(), description=description
-    )

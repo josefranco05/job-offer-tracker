@@ -2,15 +2,8 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
-from schemas.analysis import OfferAnalysis, Requirement
+from candidate.profile import ProfileIndex
 from tailor.draft import CVContent, Draft, Line, RoleBlock
-from tailor.profile import ProfileIndex
-
-ROOT = Path(__file__).resolve().parents[2]
-EXAMPLE = ROOT / "examples" / "master.example.yaml"
-FIXTURES = Path(__file__).resolve().parent / "fixtures"
 
 
 def line(text: str, *sources: str) -> Line:
@@ -45,44 +38,3 @@ def make_draft(index: ProfileIndex, **overrides: object) -> Draft:
         "keywords": ["Python", "Postgres", "Kubernetes"],
     }
     return Draft.model_validate(data | overrides)
-
-
-def fixture_analysis() -> OfferAnalysis:
-    """What a good analysis of ``posting_backend.txt`` looks like, plus one invented requirement."""
-    return OfferAnalysis(
-        title="Senior Python Engineer",
-        seniority="senior",
-        language="en",
-        domain="fintech",
-        requirements=[
-            Requirement(
-                id="r1",
-                text="5+ years building backend services in Python",
-                kind="must",
-                skills=["Python"],
-            ),
-            Requirement(
-                id="r2",
-                text="Strong experience with Postgres and data modeling",
-                kind="must",
-                skills=["Postgres"],
-            ),
-            Requirement(
-                id="r3",
-                text="Experience running services on Kubernetes in AWS",
-                kind="must",
-                skills=["Kubernetes", "AWS"],
-            ),
-            Requirement(id="r4", text="Experience with Rust", kind="must", skills=["Rust"]),
-            Requirement(
-                id="r5",
-                text="Familiarity with Kafka or other event streaming",
-                kind="nice",
-                skills=["Kafka"],
-            ),
-            Requirement(id="r6", text="Excellent written English", kind="must", skills=[]),
-            # Not in the posting: the analysis step must drop it.
-            Requirement(id="r7", text="Ten years of Haskell", kind="must", skills=["Haskell"]),
-        ],
-        keywords=["Python", "Postgres", "Kubernetes", "AWS", "Kafka", "Rust", "Haskell"],
-    )
