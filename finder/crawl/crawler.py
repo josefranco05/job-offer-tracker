@@ -46,7 +46,6 @@ from finder.dedupe import dedupe_batch
 from finder.eligibility.classifier import CompanyMemory, classify_offers
 from finder.extract.cascade import Extracted, Site, extract_page
 from finder.pipeline import BoardResult, LLMFactory, PollReport, Run, open_run
-from finder.roles import RoleFilter
 from finder.seeds import AtsName
 from finder.sources.boards import BoardLead, add_boards, add_sites
 from finder.sources.directory import DirectoryCompany
@@ -62,6 +61,7 @@ from finder.store import (
     touch_offers,
     upsert_offers,
 )
+from offers.roles import RoleFilter
 from schemas.normalize import canonicalize_url, normalize_domain
 from schemas.offer import Offer
 from web.extract.microdata import page_title

@@ -2,6 +2,17 @@
 
 # Shared packages
 
+## `offers`: reading stored offers and postings (2026-12-18)
+
+- New top-level package with what the scorer, tracker and applier need to read offers:
+  - `queries.py`: `query_offers()` (was in `finder/store.py`);
+  - `roles.py`: the target-role title filter (was `finder/roles.py`);
+  - `posting.py`, `posting_url.py`: a posting from the database, a file or a URL (were
+    `tailor/offer.py`, `tailor/offer_url.py`);
+  - `analysis.py`: what a posting asks for, with its cache in `offer_analyses` (was
+    `tailor/analyze.py` and parts of `tailor/store.py` and `tailor/make.py`).
+- Writing offers stays in `finder/store.py`. Behavior is unchanged, and cached analyses stay valid.
+
 ## `candidate`: reading the master profile (2026-12-18)
 
 - `tailor/profile.py` → `candidate/profile.py`: loading, checks and the skill/alias index.

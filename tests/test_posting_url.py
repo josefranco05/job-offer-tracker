@@ -15,8 +15,8 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from db.engine import session_scope
 from db.models import Domain
 from finder.store import upsert_offers
-from tailor.offer import PostingError
-from tailor.offer_url import (
+from offers.posting import PostingError
+from offers.posting_url import (
     MIN_DESCRIPTION_CHARS,
     posting_by_url,
     posting_from_page,

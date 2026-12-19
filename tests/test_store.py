@@ -21,8 +21,9 @@ from finder.dedupe import offer_id
 from finder.eligibility.classifier import EligibilityAnswer
 from finder.pipeline import poll_ats
 from finder.seeds import BoardSeed
-from finder.store import ensure_company, query_offers, upsert_offers
+from finder.store import ensure_company, upsert_offers
 from llm.base import CallRecord, CallRecorder
+from offers.queries import query_offers
 from schemas.offer import Eligibility, Offer
 
 pytestmark = pytest.mark.db

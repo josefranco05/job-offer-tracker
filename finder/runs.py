@@ -23,11 +23,11 @@ from finder.crawl.crawler import SiteJob, crawl_sites
 from finder.feeds.config import FeedName, FeedsConfig, load_feeds
 from finder.freshness import refresh as refresh_offers
 from finder.pipeline import BoardResult, DiscoveryReport
-from finder.roles import RoleFilter
 from finder.seeds import ATS_NAMES, AtsName, BoardSeed, Seeds, load_seeds
 from finder.sources.boards import due_boards
 from llm.base import Budget, CallRecorder, LLMProvider
 from llm.openai_compat import provider_from_settings
+from offers.roles import RoleFilter
 from web.fetch.blocklist import Blocklist
 from web.fetch.browser import BrowserRenderer
 from web.fetch.domains import DomainOptions, load_domain_options

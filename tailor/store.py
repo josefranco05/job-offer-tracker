@@ -11,38 +11,12 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from db.models import LlmCall, OfferAnalysisRow, TailoredCv
+from db.models import LlmCall, TailoredCv
 from llm.base import CallRecord
-from schemas.analysis import OfferAnalysis
 
 
 async def record_llm_call(session: AsyncSession, call: CallRecord) -> None:
     session.add(LlmCall(crawl_run_id=None, **asdict(call)))
-
-
-async def load_analysis(session: AsyncSession, key: str) -> OfferAnalysis | None:
-    row = await session.get(OfferAnalysisRow, key)
-    return None if row is None else OfferAnalysis.model_validate(row.analysis)
-
-
-async def save_analysis(
-    session: AsyncSession,
-    *,
-    key: str,
-    offer_id: str | None,
-    prompt_version: str,
-    model: str,
-    analysis: OfferAnalysis,
-) -> None:
-    await session.merge(
-        OfferAnalysisRow(
-            key=key,
-            offer_id=offer_id,
-            prompt_version=prompt_version,
-            model=model,
-            analysis=analysis.model_dump(mode="json"),
-        )
-    )
 
 
 async def create_cv(session: AsyncSession, **values: Any) -> TailoredCv:

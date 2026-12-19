@@ -1,15 +1,15 @@
-"""Persistence for offers and companies: dedupe-aware upserts and the ``show`` query."""
+"""Persistence for offers and companies: dedupe-aware upserts."""
 
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Collection, Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import asdict, dataclass
 from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import ColumnElement, and_, func, or_, select, update
+from sqlalchemy import ColumnElement, and_, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from db.convert import OFFER_COLUMNS, row_eligibility, row_to_offer
@@ -281,33 +281,3 @@ async def close_offers_at(session: AsyncSession, url: str, *, now: datetime, rea
 def close_offer(row: OfferRow, *, now: datetime, reason: str) -> None:
     row.status, row.closed_at, row.updated_at = "closed", now, now
     log.info("offer closed", extra={"reason": reason, "url": row.canonical_url, "offer": row.id})
-
-
-async def query_offers(
-    session: AsyncSession,
-    *,
-    eligible_only: bool = True,
-    include_closed: bool = False,
-    since: datetime | None = None,
-    title_filter: Callable[[str], bool] | None = None,
-    limit: int | None = None,
-) -> list[Offer]:
-    stmt = select(OfferRow.id, OfferRow.title)
-    if not include_closed:
-        stmt = stmt.where(OfferRow.status == "open")
-    if eligible_only:
-        stmt = stmt.where(OfferRow.eligibility_verdict == "eligible")
-    if since is not None:
-        # DECISION: age is the posting date when the source gives one, else when we first saw it;
-        # otherwise the first poll of a board would make year-old postings look new.
-        stmt = stmt.where(func.coalesce(OfferRow.date_posted, OfferRow.first_seen) >= since)
-    stmt = stmt.order_by(
-        OfferRow.date_posted.desc().nulls_last(), OfferRow.first_seen.desc(), OfferRow.id
-    )
-    if limit is not None and title_filter is None:
-        stmt = stmt.limit(limit)
-    matches = await session.execute(stmt)
-    ids = [i for i, title in matches if title_filter is None or title_filter(title)][:limit]
-    # Full rows (with descriptions) only for what is returned, in the order found above.
-    rows = {r.id: r for r in await session.scalars(select(OfferRow).where(OfferRow.id.in_(ids)))}
-    return [row_to_offer(rows[i]) for i in ids]

@@ -19,8 +19,9 @@ from db.engine import session_scope
 from db.models import Company, CrawlRun, OfferRow
 from finder.feeds.config import FeedsConfig
 from finder.pipeline import poll_feeds
-from finder.roles import RoleConfig, RoleFilter
-from finder.store import query_offers, upsert_offers
+from finder.store import upsert_offers
+from offers.queries import query_offers
+from offers.roles import RoleConfig, RoleFilter
 from schemas.offer import Eligibility
 
 pytestmark = pytest.mark.db

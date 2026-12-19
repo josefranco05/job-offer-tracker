@@ -60,12 +60,13 @@ Add the new variables to `.env.example`.
 ```
 tailor/
   CLAUDE.md  __init__.py  py.typed  config.py  store.py
-  offer.py   analyze.py                # §6.1
   select.py  write.py  validate.py  coverage.py  draft.py
   render/    typst.py  ats_check.py    # §7
   templates/ cv.typ
   data/      tech_terms.txt  verbs.yaml
 cli/tailor.py                          # the `tailor` command (§8)
+offers/posting.py  offers/posting_url.py  # the posting: DB, file or URL (§6.1)
+offers/analysis.py                     # what it asks for, cached (§6.1)
 candidate/profile.py                   # load YAML -> schemas.profile, checks, alias index (§5)
 candidate/match.py                     # profile skills each requirement asks for (§6.2)
 schemas/profile.py  schemas/analysis.py

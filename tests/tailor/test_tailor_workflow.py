@@ -19,12 +19,12 @@ from db.models import LlmCall, OfferAnalysisRow, TailoredCv
 from finder.store import upsert_offers
 from llm.base import CallRecord
 from llm.config import LLMSettings
+from offers.posting import PostingError, posting_from_db
 from schemas.analysis import OfferAnalysis
 from tailor import store
 from tailor.config import TailorSettings
 from tailor.draft import CVContent, draft_hash, load_draft, save_draft
 from tailor.make import MakeOptions, Providers, make_cv, open_providers, record_render, render_draft
-from tailor.offer import PostingError, posting_from_db
 from tailor.render.ats_check import extract_text
 from tailor.review import ReviewAnswer
 

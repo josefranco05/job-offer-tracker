@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from finder.roles import RoleConfig, RoleFilter
+from offers.roles import RoleConfig, RoleFilter
 
 SHIPPED = RoleFilter.load(Path(__file__).resolve().parent.parent / "config/roles.yaml")
 

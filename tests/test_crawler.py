@@ -19,7 +19,7 @@ from finder.crawl import frontier
 from finder.crawl.crawler import DAILY, MAX_SITE_INTERVAL, SiteJob, crawl_sites, site_delay
 from finder.crawl.frontier import FoundUrl, Outcome
 from finder.pipeline import BoardResult
-from finder.roles import RoleConfig, RoleFilter
+from offers.roles import RoleConfig, RoleFilter
 from web.fetch.blocklist import Blocklist
 from web.fetch.fetcher import Fetcher, FetchError
 

@@ -18,7 +18,7 @@ from urllib.parse import urljoin, urlsplit
 from xml.etree import ElementTree
 
 from common.text import fold
-from finder.roles import RoleFilter
+from offers.roles import RoleFilter
 from schemas.normalize import canonicalize_url, parse_datetime
 from web.fetch.blocks import is_login_url
 from web.page import Page

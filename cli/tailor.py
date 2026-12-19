@@ -26,10 +26,10 @@ from candidate.profile import (
 from common.log import configure_plain_logging
 from db.engine import create_engine, session_scope
 from llm.base import LLMError, LLMProvider
+from offers.posting import Posting, PostingError, posting_from_db, posting_from_file
 from tailor import store
 from tailor.config import TailorSettings, get_settings
 from tailor.draft import DraftError, draft_hash, load_draft
-from tailor.offer import Posting, PostingError, posting_from_db, posting_from_file
 from tailor.validate import Finding, Report
 
 app = typer.Typer(
@@ -186,7 +186,7 @@ def make(  # noqa: PLR0917  (Typer maps each parameter to an option)
         if file is not None:
             return posting_from_file(file, company=company or "", title=title)
         if url is not None:
-            from tailor.offer_url import posting_from_url  # noqa: PLC0415
+            from offers.posting_url import posting_from_url  # noqa: PLC0415
 
             return await posting_from_url(
                 url,

@@ -65,7 +65,6 @@ Keep dependencies minimal. Ask before adding anything not listed here.
 finder/
   __init__.py
   config.py              # pydantic-settings; env vars prefixed FINDER_
-  roles.py               # target-role title filter
   sources/
     base.py              # SourceAdapter protocol
     greenhouse.py
@@ -102,6 +101,9 @@ db/                      # shared by every component (top level, not part of fin
   models.py              # SQLAlchemy tables
 cli/                     # command-line apps (top level): imports components, nothing imports it
   finder.py              # typer app: run, poll-feeds, discover-boards, poll-ats, crawl, seed, show, stats, explain
+offers/                  # shared by every component (top level, not part of finder)
+  roles.py               # target-role title filter
+  queries.py             # query_offers(): open, eligible, recent offers
 schemas/                 # shared by every component (top level, not part of finder)
   offer.py               # Offer, Eligibility, Salary (pydantic)
   posting.py             # RawPosting: a posting's fields before normalization

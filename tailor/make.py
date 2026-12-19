@@ -20,13 +20,13 @@ from common.text import slug
 from db.engine import session_scope
 from llm.base import Budget, CallRecord, LLMError, LLMProvider
 from llm.openai_compat import provider_from_settings
-from schemas.analysis import Language, OfferAnalysis
+from offers.analysis import get_analysis
+from offers.posting import Posting
+from schemas.analysis import Language
 from tailor import store
-from tailor.analyze import PROMPT_VERSION, analysis_key, analyze
 from tailor.config import TailorSettings
 from tailor.coverage import Coverage, build_coverage, coverage_markdown
 from tailor.draft import Draft, draft_hash, load_draft, save_draft
-from tailor.offer import Posting
 from tailor.render.ats_check import AtsReport, Expected, check_pdf
 from tailor.render.typst import Rendered, build_document, render
 from tailor.review import review
@@ -101,28 +101,6 @@ class MakeResult:
     added: list[str]
     review_flags: list[Finding]
     rendered: RenderOutcome | None = None
-
-
-async def get_analysis(
-    engine: AsyncEngine, posting: Posting, llm: LLMProvider, model: str
-) -> tuple[OfferAnalysis, bool]:
-    """The cached analysis of this exact posting, or a new one (then cached)."""
-    key = analysis_key(posting)
-    async with session_scope(engine) as session:
-        cached = await store.load_analysis(session, key)
-    if cached is not None:
-        return cached, True
-    analysis = await analyze(posting, llm)
-    async with session_scope(engine) as session:
-        await store.save_analysis(
-            session,
-            key=key,
-            offer_id=posting.offer_id,
-            prompt_version=PROMPT_VERSION,
-            model=model,
-            analysis=analysis,
-        )
-    return analysis, False
 
 
 async def make_cv(

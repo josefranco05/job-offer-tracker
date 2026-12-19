@@ -34,7 +34,7 @@ build-backend = "uv_build"
 
 [tool.uv.build-backend]
 module-root = ""
-module-name = ["cli", "finder", "tailor", "llm", "db", "schemas", "web", "common", "candidate"]
+module-name = ["cli", "finder", "tailor", "llm", "db", "schemas", "web", "common", "candidate", "offers"]
 
 [tool.ruff]
 line-length = 100
@@ -53,12 +53,12 @@ ignore = ["PLR0913"]
 [tool.mypy]
 python_version = "3.15"
 plugins = ["pydantic.mypy"]
-files = ["cli", "finder", "tailor", "llm", "db", "schemas", "web", "common", "candidate", "tests", "migrations"]
+files = ["cli", "finder", "tailor", "llm", "db", "schemas", "web", "common", "candidate", "offers", "tests", "migrations"]
 # Pytest needs the name conftest.py in both folders; mypy can't have two modules called conftest.
 exclude = ["^tests/tailor/conftest\\.py$"]
 
 [[tool.mypy.overrides]]
-module = ["cli.*", "finder.*", "tailor.*", "llm.*", "db.*", "schemas.*", "web.*", "common.*", "candidate.*"]
+module = ["cli.*", "finder.*", "tailor.*", "llm.*", "db.*", "schemas.*", "web.*", "common.*", "candidate.*", "offers.*"]
 strict = true
 
 [[tool.mypy.overrides]]

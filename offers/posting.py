@@ -1,6 +1,7 @@
-"""Where the posting comes from: an offer in the database or a pasted text file (§6.1).
+"""Where the posting comes from: an offer in the database or a pasted text file
+(tailor/CLAUDE.md §6.1).
 
-URL input is in ``tailor/offer_url.py``, so commands that don't use it skip loading the page
+URL input is in ``offers/posting_url.py``, so commands that don't use it skip loading the page
 parsers.
 """
 

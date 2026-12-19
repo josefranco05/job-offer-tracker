@@ -1,13 +1,17 @@
-"""What does the offer ask for? One ``tailor_analyze`` call, cached by content (§6.1)."""
+"""What does the offer ask for? One ``tailor_analyze`` call, cached by content."""
 
 from __future__ import annotations
 
 import hashlib
 
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
+
 from common.text import squash
+from db.engine import session_scope
+from db.models import OfferAnalysisRow
 from llm.base import LLMProvider, Prompt
+from offers.posting import Posting
 from schemas.analysis import OfferAnalysis
-from tailor.offer import Posting
 
 # Bump when SYSTEM_PROMPT changes: cached analyses from the old prompt are then not reused.
 PROMPT_VERSION = "a1"
@@ -71,3 +75,53 @@ def _quote(text: str) -> str:
 async def analyze(posting: Posting, llm: LLMProvider) -> OfferAnalysis:
     analysis = await llm.structured(analysis_prompt(posting), OfferAnalysis)
     return keep_verbatim(analysis, posting)
+
+
+# --- cache ----------------------------------------------------------------------------------
+
+
+async def load_analysis(session: AsyncSession, key: str) -> OfferAnalysis | None:
+    row = await session.get(OfferAnalysisRow, key)
+    return None if row is None else OfferAnalysis.model_validate(row.analysis)
+
+
+async def save_analysis(
+    session: AsyncSession,
+    *,
+    key: str,
+    offer_id: str | None,
+    prompt_version: str,
+    model: str,
+    analysis: OfferAnalysis,
+) -> None:
+    await session.merge(
+        OfferAnalysisRow(
+            key=key,
+            offer_id=offer_id,
+            prompt_version=prompt_version,
+            model=model,
+            analysis=analysis.model_dump(mode="json"),
+        )
+    )
+
+
+async def get_analysis(
+    engine: AsyncEngine, posting: Posting, llm: LLMProvider, model: str
+) -> tuple[OfferAnalysis, bool]:
+    """The cached analysis of this exact posting, or a new one (then cached)."""
+    key = analysis_key(posting)
+    async with session_scope(engine) as session:
+        cached = await load_analysis(session, key)
+    if cached is not None:
+        return cached, True
+    analysis = await analyze(posting, llm)
+    async with session_scope(engine) as session:
+        await save_analysis(
+            session,
+            key=key,
+            offer_id=posting.offer_id,
+            prompt_version=PROMPT_VERSION,
+            model=model,
+            analysis=analysis,
+        )
+    return analysis, False

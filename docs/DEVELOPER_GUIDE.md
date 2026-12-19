@@ -101,7 +101,7 @@ ARCHITECTURE.md §2.3 has the full module map. This section covers how the piece
 adapter.fetch_offers()          finder/feeds/*.py, finder/sources/{greenhouse,lever,ashby}.py
   └ parse_*(record) → RawPosting      pure, one per source
   └ build_offer(raw) → Offer          finder/sources/base.py; normalization is schemas/normalize.py
-role filter                     finder/roles.py
+role filter                     offers/roles.py
 classify_offers()               finder/eligibility/classifier.py
 dedupe_batch() / collapse_clones()    finder/dedupe.py
 upsert_offers()                 finder/store.py
@@ -160,9 +160,9 @@ behavior that would otherwise look like a bug.
 ### 3.6 The tailor
 
 ```
-posting_from_db / posting_from_file     tailor/offer.py      (db.convert.row_to_offer)
-posting_from_url                        tailor/offer_url.py  stored offer, else web.fetch + web.extract
-analyze()        tailor_analyze, cached  tailor/analyze.py    keep_verbatim() drops what isn't in the posting
+posting_from_db / posting_from_file     offers/posting.py    (db.convert.row_to_offer)
+posting_from_url                        offers/posting_url.py  stored offer, else web.fetch + web.extract
+analyze()        tailor_analyze, cached  offers/analysis.py   keep_verbatim() drops what isn't in the posting
 select_facts()   deterministic           tailor/select.py     musts, nice-to-haves, recency, scope
 write_content()  tailor_write + 1 retry  tailor/write.py      only given IDs; then drop_invalid(), complete()
 validate_draft() deterministic           tailor/validate.py   decides; the LLM review only adds warnings
@@ -183,7 +183,7 @@ check_pdf()      pypdf read-back         tailor/render/ats_check.py
   Name, email and links are added by `build_document()` at render time.
 - **Typst gets data, not source.** `templates/cv.typ` reads the draft from `sys.inputs` as JSON,
   so text can't inject markup. Don't build Typst source from strings.
-- **Storage.** `tailor/store.py` writes `offer_analyses`, `tailored_cvs` and `llm_calls` (with
+- **Storage.** `offers/analysis.py` caches analyses in `offer_analyses`; `tailor/store.py` writes `tailored_cvs` and `llm_calls` (with
   `crawl_run_id=None`).
 
 ---
@@ -204,7 +204,7 @@ uv run pytest -q
 | Tool | Config (in `pyproject.toml`) |
 |---|---|
 | ruff | line length 100; rules `E W F I B UP SIM RUF ASYNC PL N`; tests may use magic numbers and Unicode dashes. Markdown isn't formatted. |
-| mypy | **strict** on `cli/`, `finder/`, `tailor/`, `llm/`, `db/`, `schemas/`, `web/`, `common/` and `candidate/`, also checks `tests/` and `migrations/`; Pydantic plugin on. `tests/tailor/conftest.py` is excluded (mypy sees two modules named `conftest`); pytest still loads it. |
+| mypy | **strict** on `cli/`, `finder/`, `tailor/`, `llm/`, `db/`, `schemas/`, `web/`, `common/`, `candidate/` and `offers/`, also checks `tests/` and `migrations/`; Pydantic plugin on. `tests/tailor/conftest.py` is excluded (mypy sees two modules named `conftest`); pytest still loads it. |
 | pytest | `asyncio_mode = "auto"` (no `@pytest.mark.asyncio` needed); one session event loop. |
 
 ### Running parts of the test suite
@@ -352,7 +352,7 @@ Canada)", Spanish phrasing, "anywhere" used in a product sentence).
 
 ### Typing
 
-- `mypy --strict` must pass on `cli/`, `finder/`, `tailor/`, `llm/`, `db/`, `schemas/`, `web/`, `common/` and `candidate/`. No bare `Any` in public signatures unless it's real JSON.
+- `mypy --strict` must pass on `cli/`, `finder/`, `tailor/`, `llm/`, `db/`, `schemas/`, `web/`, `common/`, `candidate/` and `offers/`. No bare `Any` in public signatures unless it's real JSON.
 - For an error that only Pylance (VS Code) reports and mypy doesn't, use
   `# pyright: ignore[<rule>]`. A bare `# type: ignore` fails strict mypy as an unused ignore.
 

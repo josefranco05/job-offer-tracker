@@ -14,7 +14,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 COMPONENTS = {"finder", "tailor", "scorer"}
-SHARED = {"db", "schemas", "llm", "web", "common", "candidate"}
+SHARED = {"db", "schemas", "llm", "web", "common", "candidate", "offers"}
 OURS = COMPONENTS | SHARED | {"cli"}
 
 # Package -> the packages of ours it may import (besides itself).
@@ -26,6 +26,8 @@ ALLOWED: dict[str, set[str]] = {
     "db": {"schemas"},
     # The fetcher remembers hosts in the database; the last extractor asks the LLM.
     "web": {"db", "schemas", "llm"},
+    # A posting can come from a URL (web) and is analyzed by the LLM, with a cache (db).
+    "offers": {"common", "db", "schemas", "llm", "web"},
     "finder": SHARED,
     "tailor": SHARED,
     "cli": COMPONENTS | SHARED,

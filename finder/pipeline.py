@@ -25,7 +25,6 @@ from finder.dedupe import dedupe_batch
 from finder.eligibility.classifier import CompanyMemory, classify_offers
 from finder.feeds import make_feed
 from finder.feeds.config import FeedName, FeedsConfig
-from finder.roles import RoleFilter
 from finder.seeds import AtsName, BoardSeed
 from finder.sources.base import BoardContext, BoardNotFoundError, SourceError
 from finder.sources.boards import (
@@ -50,6 +49,7 @@ from finder.store import (
     upsert_offers,
 )
 from llm.base import CallRecord, CallRecorder, LLMProvider
+from offers.roles import RoleFilter
 from schemas.offer import Offer
 from web.fetch.fetcher import Fetcher
 

@@ -1,4 +1,4 @@
-"""URL input (milestone 7): the posting's own web page, read under the shared crawling rules.
+"""URL input: the posting's own web page, read under the shared crawling rules.
 
 A URL the finder already stored is read from the database instead, with its offer ID, so the CV is
 linked to the offer. Otherwise the page is fetched once through ``web.fetch`` (robots.txt,
@@ -17,8 +17,8 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 from db.engine import session_scope
 from db.models import OfferRow
 from llm.base import LLMProvider
+from offers.posting import Posting, PostingError, posting_from_row
 from schemas.normalize import canonicalize_url, clean_whitespace, html_to_text
-from tailor.offer import Posting, PostingError, posting_from_row
 from web.config import FetchSettings
 from web.extract.llm import extract_with_llm
 from web.extract.microdata import page_title

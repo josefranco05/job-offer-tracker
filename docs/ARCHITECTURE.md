@@ -80,7 +80,7 @@ flowchart LR
 | `finder/runs.py` | Loads `config/`, opens database + fetcher, one function per stage, `finder run`. |
 | `finder/config.py` | `FinderSettings` (pydantic-settings), env vars prefixed `FINDER_`, `.env` support. |
 | `finder/pipeline.py` | `poll_feeds()`, `discover_boards()`, `poll_ats()`, `crawl_runs` bookkeeping. |
-| `finder/roles.py` | Target-role title filter (`config/roles.yaml`). |
+| `offers/` (top level) | Reading offers, for every component. `queries.py`: `query_offers()`. `roles.py`: target-role title filter (`config/roles.yaml`). `posting.py`, `posting_url.py`: a posting from the DB, a file or a URL (read through `web/`). `analysis.py`: what a posting asks for, with verbatim filtering and a cache in `offer_analyses`. Imports `common`, `db`, `schemas`, `llm` and `web`. |
 | `finder/feeds/` | One module per job feed. |
 | `finder/sources/` | One adapter per ATS; `base.py` holds the protocol and `build_offer()`; `registry.py` recognizes ATS URLs and embeds. |
 | `finder/sources/boards.py`, `directory.py` | Finding boards and sites, slug guesses, when to poll each board. |
@@ -93,7 +93,7 @@ flowchart LR
 | `finder/eligibility/classifier.py` | Precedence, company memory, LLM prompt, `classify_offers()`. |
 | `llm/` (top level) | Shared by every component, imports nothing from them: `LLMProvider` protocol, OpenAI-compatible client, Pydantic → strict schema, `LLMSettings` (`FINDER_LLM_*`). Finder reaches it via `FinderSettings.llm` and records calls in `llm_calls` through the `on_call` callback. |
 | `finder/dedupe.py` | `offer_id`, `fingerprint`, `merge`, `dedupe_batch`, `collapse_clones` (one job posted once per city). |
-| `finder/store.py` | `ensure_company`, `upsert_offers`, `query_offers`, row ↔ model mapping. |
+| `finder/store.py` | `ensure_company`, `upsert_offers`, closing offers, model → row mapping. |
 | `finder/seeds.py` | Load/validate/write `config/seeds.yaml`. |
 | `schemas/` (top level) | Shared schemas: `Offer`, `Eligibility`, `Salary` and their `Literal` types (finder/CLAUDE.md §6), `RawPosting` (`posting.py`, a posting before normalization), and `normalize.py` (pure functions: titles/seniority, companies/domains, canonical URLs, remote type, employment type, salary, dates). Imports nothing of ours. |
 | `web/` (top level) | Shared web layer, imports only `db`, `schemas` and `llm`. `fetch/fetcher.py`: every outbound request, blocklist → robots.txt → rate limit → GET + retries, with `blocks.py` (challenges, login walls), `robots.py`, `ratelimit.py`, `state.py` (what is remembered per host, in `domains`), `browser.py` (Playwright), `domains.py` (`config/domains.yaml`) and `factory.py` (`open_fetcher()`). `page.py`: a fetched page. `extract/`: JSON-LD, microdata and LLM extractors. `config.py`: `FetchSettings` (`FINDER_CONTACT_EMAIL`, `FINDER_RATE_LIMIT_PER_SECOND`, ...), nested as `FinderSettings.fetch` and `TailorSettings.fetch`. |
@@ -103,12 +103,11 @@ flowchart LR
 | `db/convert.py` | `row_to_offer()`: an `offers` row → `schemas.Offer`. Used by finder and tailor. |
 | `cli/tailor.py` (top level), `tailor/make.py` | The `tailor` command; `make_cv()` runs the pipeline for one offer, `render_draft()` the render + ATS check. |
 | `candidate/` (top level) | The candidate's side, imports only `common` and `schemas`. `profile.py`: load and check the master profile, build the `ProfileIndex` (aliases, recency). `match.py`: which profile skills an offer's requirements ask for. |
-| `tailor/offer.py`, `tailor/offer_url.py`, `tailor/analyze.py` | Offer from the DB, a file or a URL (read through `web/`); `tailor_analyze` with verbatim filtering and caching. |
 | `tailor/select.py`, `tailor/write.py` | Deterministic fact selection; `tailor_write` with one retry, then drop what's still invalid. Cover note. |
 | `tailor/validate.py`, `tailor/review.py` | The deterministic validator (errors and warnings) and the `tailor_check` review (warnings only). |
 | `tailor/coverage.py`, `tailor/draft.py` | Coverage report; `Draft` model and its YAML round-trip. |
 | `tailor/render/` | `typst.py` (JSON → Typst → PDF, page fitting) and `ats_check.py` (pypdf read-back). Template in `tailor/templates/cv.typ`. |
-| `tailor/store.py` | `offer_analyses`, `tailored_cvs`, `llm_calls` for the tailor. |
+| `tailor/store.py` | `tailored_cvs` and `llm_calls` for the tailor. |
 | `migrations/` | Alembic: `0001` baseline, `0002` index for `show`, `0003` feeds, `0004` boards, crawl schedule, freshness, `0005` offer analyses and tailor purposes, `0006` tailored CVs. |
 
 ---

@@ -18,13 +18,13 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from db.engine import session_scope
 from db.models import AtsBoard, CrawlRun, Domain, OfferRow
 from finder.pipeline import discover_boards, poll_ats
-from finder.roles import RoleConfig, RoleFilter
 from finder.seeds import AtsName, BoardSeed
 from finder.sources.base import SourceError
 from finder.sources.boards import BoardLead, add_boards, due_boards, poll_delay, slug_guesses
 from finder.sources.directory import ARCHIVE, DirectoryCompany, fetch_directory, parse_company
 from finder.sources.registry import find_boards
 from finder.store import upsert_offers
+from offers.roles import RoleConfig, RoleFilter
 from schemas.offer import Eligibility
 
 T0 = datetime(2026, 12, 17, 12, tzinfo=UTC)

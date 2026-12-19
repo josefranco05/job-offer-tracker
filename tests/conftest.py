@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from candidate.profile import ProfileIndex, build_index, load_profile
 from db.engine import create_engine
 from finder.config import get_settings
-from tailor.offer import Posting
+from offers.posting import Posting
 
 ROOT = Path(__file__).resolve().parent.parent
 TEST_DATABASE_URL = os.environ.get(

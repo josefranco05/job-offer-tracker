@@ -15,9 +15,9 @@ import typer
 from common.log import configure_logging
 from db.engine import create_engine, session_scope
 from finder.config import get_settings
-from finder.roles import RoleFilter
 from finder.seeds import AtsName, BoardSeed, SeedError, add_seed, validate_domain
 from finder.sources.registry import fingerprint_url
+from offers.roles import RoleFilter
 from schemas.offer import Offer
 from web.fetch.blocklist import Blocklist
 
@@ -318,7 +318,7 @@ def show(
     except (ValueError, OSError) as exc:
         _fail(f"Invalid roles.yaml: {exc}")
 
-    from finder.store import query_offers  # noqa: PLC0415
+    from offers.queries import query_offers  # noqa: PLC0415
 
     async def go() -> list[Offer]:
         engine = create_engine(settings.database.url)
