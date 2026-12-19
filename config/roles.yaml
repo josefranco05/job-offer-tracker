@@ -7,13 +7,26 @@ include:
   - python
   - back end
   - full stack
-  - junior*
-  - jr
-  - mid*
-  - medium*
-  - semi senior*
-  - senior*
-  - sr
+  # Every level is welcome, but a level word alone isn't a role: "senior*" would also accept
+  # "Senior Accountant". These cover titles with no other detail, like "Junior Developer".
+  - junior developer*
+  - junior engineer*
+  - jr developer*
+  - jr engineer*
+  - jr. developer*
+  - jr. engineer*
+  - mid developer*
+  - mid engineer*
+  - mid level developer*
+  - mid level engineer*
+  - semi senior developer*
+  - semi senior engineer*
+  - senior developer*
+  - senior engineer*
+  - sr developer*
+  - sr engineer*
+  - sr. developer*
+  - sr. engineer*
   - software engineer*
   - software developer*
   - software & systems engineer*

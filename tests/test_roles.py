@@ -20,7 +20,7 @@ SHIPPED = RoleFilter.load(Path(__file__).resolve().parent.parent / "config/roles
         ("Full Stack Engineer", True),
         ("Staff Data Engineer, Platform", True),
         ("DevSecOps Engineer", True),
-        ("Senior Java Engineer", True),
+        ("Senior Java Engineer", False),
         ("Senior Software & Systems Engineer", True),
         ("Software Engineers", True),
         ("Ingeniero/a de Datos", True),
@@ -31,6 +31,11 @@ SHIPPED = RoleFilter.load(Path(__file__).resolve().parent.parent / "config/roles
         ("Frontend Engineer", False),
         ("Engineering Manager, Data Platform", False),
         ("Junior Python Developer", True),
+        ("Junior Developer", True),
+        ("Mid-Level Engineer", True),
+        ("Sr. Developer", True),
+        ("Senior Accountant", False),  # a level alone isn't a role
+        ("Account Executive, Mid-Market", False),
         ("Software Engineer Intern", False),
         ("International Software Engineer", True),  # "intern" is a whole word
         ("JavaScript Developer", False),
