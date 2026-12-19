@@ -7,9 +7,15 @@ include:
   - python
   - back end
   - full stack
+  - junior*
+  - jr
+  - mid*
+  - medium*
+  - semi senior*
+  - senior*
+  - sr
   - software engineer*
   - software developer*
-  - software architect*
   - software & systems engineer*
   - go engineer*
   - go developer*
@@ -17,14 +23,11 @@ include:
   - node engineer*
   - node developer*
   - node.js
-  - java engineer*
-  - java developer*
   - integration* engineer*
   - api engineer*
   - data engineer*
   - data platform
   - data infrastructure
-  - data architect*
   - analytics engineer*
   - platform engineer*
   - infrastructure engineer*
@@ -40,17 +43,12 @@ include:
   - machine learning engineer*
   - ai engineer*
   - founding engineer*
-  - technical lead
-  - tech lead
   - desarrollador*
   - programador*
   - ingenier* de software
   - ingenier* de datos
   - ingenier* de plataforma
   - ingenier* cloud
-  - arquitect* de software
-  - arquitect* de datos
-  - lider tecnico
 exclude:
   - front end
   - ios
@@ -58,7 +56,6 @@ exclude:
   - mobile developer*
   - mobile engineer*
   - react native
-  - manager
   - director
   - sales
   - support engineer*
@@ -73,10 +70,9 @@ exclude:
   - hardware
   - embedded
   - firmware
+  - manager
   - intern
   - internship
-  - junior
-  - jr
   - trainee
   - practicante
   - pasante

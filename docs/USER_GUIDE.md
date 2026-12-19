@@ -1,7 +1,6 @@
 # User Guide
 
-How to install, run and tune the **finder**, the tool that searches the web for remote jobs open
-to candidates in Colombia and keeps the ones worth your time, and how to use the **tailor**, which
+How to install, run and tune the **finder**, the tool that searches the web for remote jobs open to candidates in Colombia and keeps the ones worth your time, and how to use the **tailor**, which
 builds a truthful CV for one of those offers (§11).
 
 For how the code works inside, see [ARCHITECTURE.md](ARCHITECTURE.md). For the rules the tool
