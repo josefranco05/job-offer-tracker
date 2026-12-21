@@ -44,7 +44,7 @@ async def _store_offer(engine: AsyncEngine) -> str:
 
 def _providers(index: ProfileIndex, *, analysis: bool = True) -> Providers:
     answers: dict[type, list[object]] = {
-        CVContent: [valid_content(index)],
+        CVContent: [valid_content(index)] * 2,  # copied facts: one retry
         ReviewAnswer: [ReviewAnswer()],
     }
     if analysis:
@@ -73,7 +73,7 @@ async def test_end_to_end_offer_to_approved_pdf(
     )
     llm = providers.llm
     assert isinstance(llm, ScriptedLLM)
-    assert llm.purposes() == ["analyze", "tailor_write", "tailor_check"]
+    assert llm.purposes() == ["analyze", "tailor_write", "tailor_write", "tailor_check"]
 
     assert result.out_dir == tmp_path / "2026-12-18_acme-pagos_senior-python-engineer"
     assert result.report.ok and not result.analysis_cached

@@ -134,6 +134,7 @@ class Draft(BaseModel):
     roles: list[RoleBlock]; projects: list[Line]; education: list[str]; certifications: list[str]
 ```
 Style rules for the prompt:
+- every line reworded for this offer, never pasted from the profile; wording changes, content doesn't;
 - strong, accurate verbs; the most relevant facts first;
 - the offer's terms only through aliases; metrics exactly as written;
 - no filler ("passionate", "rockstar"), no first person, past tense for past roles, 1–2 lines per bullet;
@@ -150,11 +151,12 @@ Style rules for the prompt:
 
 **Warnings:**
 - `tailor_check` flags lines that may say more than their sources (shown to the owner, never auto-fixed);
+- lines copied almost word for word from their facts, or clearly longer than them (padding);
 - bullets over ~220 characters;
 - the same opening verb repeated;
 - more than 2 pages.
 
-If the LLM output has errors, retry once with the error list. Then drop the lines that are still wrong and report them. Never invent a source to fix a line.
+If the LLM output has errors, or copied or padded lines, retry once with its answer and the list. Then drop the lines that still have errors and report them. Never invent a source to fix a line.
 
 ### 6.5 Coverage report
 Each requirement is `covered` (with the line that covers it), `partial` or `gap`, with gaps on musts listed first. It's saved next to the draft, for interview prep now and for the scorer later.

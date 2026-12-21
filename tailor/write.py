@@ -1,8 +1,8 @@
 """Write the CV from the selected facts: one ``tailor_write`` call, validated (§6.3, §6.4).
 
 The writer sees the analysis, the selected facts and the summaries; never contact details. If its
-answer has errors it gets one retry with the error list; whatever is still wrong is dropped and
-reported, never fixed by inventing a source.
+answer has errors, or lines copied from their facts or longer than them, it gets one retry with the
+list; whatever still has errors is dropped and reported, never fixed by inventing a source.
 """
 
 from __future__ import annotations
@@ -18,13 +18,46 @@ from llm.base import LLMProvider, Prompt
 from schemas.analysis import Language, OfferAnalysis
 from tailor.draft import CVContent, Line, LineRef, RoleBlock, iter_lines
 from tailor.select import RECENT_ROLES, Selection
-from tailor.validate import Report, Vocabulary, check_line, drop_invalid, validate_draft
+from tailor.validate import (
+    COPIED,
+    PADDED,
+    Report,
+    Vocabulary,
+    check_line,
+    drop_invalid,
+    validate_draft,
+)
 
-MAX_ERRORS_IN_RETRY = 40
+MAX_PROBLEMS_IN_RETRY = 40
 
 SYSTEM_PROMPT = """\
 You write the content of a CV for one job offer from a database of facts about the candidate.
-You select, order, emphasize and rephrase those facts. You never add anything they don't say.
+The facts are the candidate's raw notes, not CV text: your job is to turn them into a CV written
+for this offer. Copying a fact's sentences is a failure, and so is claiming more than it says.
+
+How to tailor:
+- First work out what this offer cares about most: its must-have requirements, its domain, the
+  kind of work. Let that decide what you pick, what comes first and what each line stresses.
+- Rewrite every bullet and project line in new words and a new sentence structure. Open with the
+  part of the fact that matters to this offer, and cut details that don't help here.
+- Say what was done, how, and what came of it. When a fact has a result or a metric, keep it:
+  cut background before you cut a result.
+- Merge facts of the same role when together they make one stronger line, and cite them all.
+- Change the wording, never the content. Don't add a purpose, benefit, user or quality the fact
+  doesn't state. A short fact stays a short line: "Built APIs with FastAPI" must not become
+  "Built APIs with FastAPI to connect internal systems".
+- Keep words that limit the candidate's part: "helped", "contributed to", "with the team".
+- The offer tells you what to stress, not what the candidate did. Never turn a requirement into
+  a claim ("troubleshoots existing codebases") unless a cited fact says it.
+- Two different offers should get visibly different CVs from the same facts.
+
+Example. Fact: "Built a tool in Python that checks invoices against purchase orders. It runs every
+night and replaced 3 hours of manual work by the finance team."
+Copied (wrong): "Built a tool in Python that checks invoices against purchase orders."
+For a backend offer: "Automated invoice checks against purchase orders with a nightly Python job,
+replacing 3 hours of manual work."
+For a finance systems offer: "Saved the finance team 3 hours of manual work by automating the
+matching of invoices to purchase orders in Python."
 
 Hard rules (a deterministic validator rejects any line that breaks them):
 1. Every line has `sources`: the IDs of the facts or summaries it comes from, taken only from the
@@ -50,7 +83,8 @@ Style:
 - Each bullet one or two lines (under 200 characters). Don't open two bullets of a role with the
   same verb.
 - headline: a short professional headline for this offer, cited (a role ID or a summary ID).
-- summary: 2 or 3 short lines from the summaries and the strongest relevant facts.
+- summary: 2 or 3 short lines for this offer, rewritten from the summaries and the strongest
+  relevant facts. Don't paste a summary.
 - skills: skill IDs from the input, most relevant to the offer first, at most 20.
 - roles: include every role given, most recent first. The three most recent get 3 to 6 bullets;
   older roles get 1 or 2, or none if irrelevant.
@@ -149,16 +183,21 @@ def writer_input(
 
 
 def writer_prompt(
-    data: dict[str, Any], *, offer_id: str | None, errors: list[str] | None = None
+    data: dict[str, Any],
+    *,
+    offer_id: str | None,
+    previous: CVContent | None = None,
+    problems: list[str] | None = None,
 ) -> Prompt:
     user = json.dumps(data, ensure_ascii=False, indent=1)
-    if errors:
+    if previous is not None and problems:
         # After the unchanged input, so the retry still hits the provider's prefix cache.
-        listing = "\n".join(f"- {e}" for e in errors[:MAX_ERRORS_IN_RETRY])
+        listing = "\n".join(f"- {p}" for p in problems[:MAX_PROBLEMS_IN_RETRY])
         user += (
-            "\n\nYour previous answer broke the hard rules here:\n"
-            f"{listing}\nWrite the whole CV again, fixing these lines. Drop a line rather than "
-            "cite a source that doesn't support it."
+            f"\n\nYour previous answer:\n{previous.model_dump_json()}\n\n"
+            f"Problems in it, by path (counting from 0):\n{listing}\n"
+            "Write the whole CV again, fixing these lines and keeping the rest. Reword a copied "
+            "line for this offer. Drop a line rather than cite a source that doesn't support it."
         )
     return Prompt(system=SYSTEM_PROMPT, user=user, purpose="tailor_write", offer_id=offer_id)
 
@@ -203,10 +242,11 @@ async def write_content(
     content = await llm.structured(writer_prompt(data, offer_id=offer_id), CVContent)
     report = _validate(content, data, index, vocab)
     attempts = 1
-    if not report.ok:
-        errors = [f"{f.path}: {f.message}" for f in report.errors]
+    problems = [f for f in report.findings if f.level == "error" or f.code in (COPIED, PADDED)]
+    if problems:
+        listing = [f"{f.path}: {f.message}" for f in problems]
         content = await llm.structured(
-            writer_prompt(data, offer_id=offer_id, errors=errors), CVContent
+            writer_prompt(data, offer_id=offer_id, previous=content, problems=listing), CVContent
         )
         report = _validate(content, data, index, vocab)
         attempts = 2

@@ -10,6 +10,7 @@ import re
 from collections import Counter
 from dataclasses import dataclass, field
 from decimal import Decimal
+from difflib import SequenceMatcher
 from functools import cache
 from importlib.resources import files
 from typing import Literal
@@ -25,6 +26,13 @@ MAX_BULLET_CHARS = 220
 MAX_PAGES = 2
 COVER_WORDS = (120, 180)
 RECENT_ROLES = 3
+COPIED = "copied"
+COPIED_SHARE = 0.8  # of a line's words, in runs taken from the cited facts
+COPIED_RUN = 4  # shorter runs are names and fixed phrases, not copying
+COPIED_MIN_WORDS = 8  # a very short fact leaves little to reword
+PADDED = "padded"
+PADDED_RATIO = 1.4  # room for a translation to Spanish, which runs longer
+PADDED_SLACK = 2
 TECH = "tech:"  # key prefix for listed technologies that aren't profile skills
 
 # DECISION: capitalized words a line may use without the profile containing them. Kept to months,
@@ -261,6 +269,24 @@ def check_line(ref: LineRef, index: ProfileIndex, vocab: Vocabulary, report: Rep
     _check_technologies(ref, cited, vocab, report)
     _check_verbs(ref, cited, vocab, report)
     _check_names(ref, vocab, report)
+    _check_rewording(ref, cited, report)
+
+
+def _check_rewording(ref: LineRef, cited: list[FactRef], report: Report) -> None:
+    """Lines copied from their facts, or longer than them. Warnings: the writer gets a retry."""
+    if ref.kind not in ("bullet", "project") or not cited:
+        return
+    line = words(ref.line.text)
+    source = words(" ".join(f.fact.text for f in cited))
+    if len(line) > PADDED_RATIO * len(source) + PADDED_SLACK:
+        report.warn(
+            ref.path, PADDED, "longer than its sources: remove anything they don't say, or drop it"
+        )
+    if len(line) < COPIED_MIN_WORDS:
+        return
+    blocks = SequenceMatcher(None, line, source, autojunk=False).get_matching_blocks()
+    if sum(b.size for b in blocks if b.size >= COPIED_RUN) >= COPIED_SHARE * len(line):
+        report.warn(ref.path, COPIED, "copied from the profile, not written for this offer")
 
 
 def _check_ownership(ref: LineRef, cited: list[FactRef], report: Report) -> None:

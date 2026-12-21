@@ -53,6 +53,15 @@
 
 # Tailor
 
+## CV lines are written for the offer, not copied (2026-12-19)
+
+- The writer mostly pasted the profile's facts. Its prompt now says how to tailor: stress what the
+  offer asks for, reword every line, merge facts, keep results, and add nothing.
+- New warnings `copied` (a line almost word for word from its facts) and `padded` (a line clearly
+  longer than its facts). Both get the writer's one retry, and `tailor check` shows them.
+- The retry now includes the previous answer; before, the LLM got a list of paths into an answer it
+  couldn't see.
+
 ## Management roles only for management offers (2026-12-19)
 
 - Profile: `folds_into` on a role and `management: true` on a summary. When the job title isn't a

@@ -465,7 +465,7 @@ flowchart LR
 - **Selection** is pure: requirement skills → profile skills via the alias index, then facts scored
   by musts, nice-to-haves, recency and scope. The 3 most recent roles are always kept.
 - **Writing** gets the analysis, the selected facts and the summaries, never contact details. It may
-  cite only the IDs it was given. One retry with the error list, then invalid lines are dropped and
+  cite only the IDs it was given. One retry with the errors and any copied or padded lines, then invalid lines are dropped and
   reported. Nothing is invented to fix a line.
 - **Rendering** passes the draft to Typst as JSON (`sys.inputs`), so text can't inject markup. If
   the CV is too long, projects go first, then older roles' bullets. The ATS check reads the PDF back

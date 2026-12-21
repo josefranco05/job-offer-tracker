@@ -209,3 +209,26 @@ def test_drop_invalid_removes_lines_and_fixes_titles(
     assert fixed.headline.sources == ["exp-norte"]
     assert "cobol" not in fixed.skills
     assert "roles[1].bullets[0]" in dropped
+
+
+@pytest.mark.parametrize(
+    ("text", "code"),
+    [
+        ("{fact}", "copied"),
+        (
+            "{fact} " + "and gave every other team in the company a better way to work " * 4,
+            "padded",
+        ),
+        ("Cut latency on the tracking API with a cache.", None),
+    ],
+)
+def test_copied_and_padded_lines_are_warnings(
+    index: ProfileIndex, vocab: Vocabulary, text: str, code: str | None
+) -> None:
+    content = valid_content(index, per_role=0)
+    content.projects = []
+    fact = index.facts["cafetal-redis"].fact.text
+    content.roles[1].bullets = [Line(text=text.format(fact=fact), sources=["cafetal-redis"])]
+    report = validate_draft(content, index, vocab)
+    found = {f.code for f in report.warnings} & {"copied", "padded"}
+    assert (code in found) if code else not found

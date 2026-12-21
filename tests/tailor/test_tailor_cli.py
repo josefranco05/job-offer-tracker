@@ -87,7 +87,7 @@ def test_make_render_approve_list_open(
     llm = ScriptedLLM(
         {
             OfferAnalysis: [fixture_analysis()],
-            CVContent: [valid_content(index)],
+            CVContent: [valid_content(index)] * 2,  # copied facts: one retry
             ReviewAnswer: [ReviewAnswer()],
         }
     )

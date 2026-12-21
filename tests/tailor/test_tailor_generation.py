@@ -83,7 +83,9 @@ def _bad(index: ProfileIndex) -> CVContent:
 async def test_valid_answer_needs_one_call(
     data: dict[str, object], index: ProfileIndex, vocab: Vocabulary
 ) -> None:
-    llm = ScriptedLLM({CVContent: [valid_content(index)]})
+    content = valid_content(index, per_role=0)  # nothing copied from the facts
+    content.projects = []
+    llm = ScriptedLLM({CVContent: [content]})
     result = await write_content(llm, data, index, vocab, offer_id="o1")
     assert result.attempts == 1 and result.report.ok and not result.dropped
     assert llm.purposes() == ["tailor_write"]
@@ -100,6 +102,18 @@ async def test_errors_get_one_retry_with_the_list(
     assert retry.system == llm.prompts[0].system  # same prefix: the cache still hits
     assert retry.user.startswith(llm.prompts[0].user)
     assert "roles[1].bullets[1]: number 90% is not in the cited facts' metrics" in retry.user
+
+
+async def test_copied_lines_get_a_retry_and_are_kept_if_still_copied(
+    data: dict[str, object], index: ProfileIndex, vocab: Vocabulary
+) -> None:
+    content = valid_content(index)
+    llm = ScriptedLLM({CVContent: [content, content]})
+    result = await write_content(llm, data, index, vocab, offer_id=None)
+    assert result.attempts == 2 and result.report.ok and not result.dropped
+    retry = llm.prompts[1].user
+    assert "roles[0].bullets[0]: copied from the profile" in retry
+    assert content.model_dump_json() in retry  # the paths mean nothing without the answer
 
 
 async def test_still_wrong_after_retry_is_dropped(
@@ -133,7 +147,7 @@ async def test_missing_recent_role_is_filled_from_the_profile(
     content.roles = [r for r in content.roles if r.experience_id != "exp-andes"]
     content.education = []
     result = await write_content(
-        ScriptedLLM({CVContent: [content]}), data, index, vocab, offer_id=None
+        ScriptedLLM({CVContent: [content, content]}), data, index, vocab, offer_id=None
     )
     assert [r.experience_id for r in result.content.roles][:3] == [
         "exp-norte",
